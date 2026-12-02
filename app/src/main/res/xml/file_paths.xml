@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Zdjęcia z aparatu przed wysłaniem na serwer. -->
+    <cache-path name="photos" path="photos/" />
+    <!-- Pobrane załączniki do otwarcia w innej aplikacji. -->
+    <cache-path name="attachments" path="attachments/" />
+    <!-- Etykiety z kodami QR (PDF) do wydruku lub udostępnienia. -->
+    <cache-path name="labels" path="labels/" />
+</paths>

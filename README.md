@@ -1,0 +1,177 @@
+# HomeBox Android Client
+
+**English** · [Polski](README.pl.md)
+
+A native Android app (Kotlin, Jetpack Compose, Material 3) for self-hosted
+[HomeBox](https://github.com/sysadminsmedia/homebox) **v0.27+**. It is not a WebView wrapper:
+it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
+
+> Unofficial client – not affiliated with the HomeBox project.
+
+## Features
+
+- **Two server addresses with automatic failover** – e.g. a LAN address and a public one.
+  The app falls back to the second address when the first one does not respond and goes back
+  to the primary one after a network change. Addresses are edited in the app, not hard-coded.
+- **Items** – search, filters (location incl. nested boxes, tags with any/all matching), sorting, infinite scrolling.
+- **Locations** – tree of rooms and boxes with item counts, search ignoring diacritics.
+- **Details** – photos (zoom, set main photo, delete), description, quantity stepper, tags,
+  custom fields, purchase and warranty, attachments (PDF opens in another app).
+- **Add, edit, delete** items, boxes and locations; **“Add here”** button inside a box or room;
+  **“Save and add next”** for cataloguing a whole box quickly.
+- **Photos** from the camera or the gallery, resized and rotated (EXIF) before upload.
+- **QR label scanner** (CameraX + ML Kit, on-device) – opens the item or location from a HomeBox label;
+  manual asset number entry; flashlight.
+- **Offline mode** – a full copy of your HomeBox is kept on the phone. Without a connection you can browse,
+  search, scan and also **add, edit and delete**: changes go to a queue and are sent automatically when
+  the server is reachable again. Objects created offline get temporary IDs that are remapped after upload,
+  so you can create a new box offline and immediately put items into it. Edits are merged with the current
+  server state (three-way merge), so only the fields you changed are overwritten.
+- **Select several items** (long press) – move them all to another box or room in one go, or print their labels.
+  Moving works like a file manager: pick *Move*, browse to the target in the Locations tab and tap **Move here** at the top.
+- **Printable QR labels** (PDF) – a single label from the ⋮ menu or a whole sheet for the selected items:
+  plain A4 paper with mixed label sizes (50 × 25 mm up to 148 × 105 mm, cut lines), A4 sticker sheets
+  (40 × 52.5 × 29.7 mm, 24 × 70 × 37 mm, 8 × 105 × 74 mm) or label printers (62 × 29 mm, 50 × 30 mm);
+  number of copies for all or per label, skip used fields. QR codes use the same format as HomeBox labels. Print via the system print dialog or share the PDF.
+- **Delete a box with everything inside** (nested boxes and archived items too) – with an extra warning
+  showing how many objects will be deleted; or move the contents up / leave them without a location.
+- **Archive** tab in Locations – browse archived objects and restore them (with undo); archive/restore from the ⋮ menu.
+- **Documents** – add PDF manuals, receipts and warranties from the phone, open and delete them.
+- **Background sync** – changes made offline are sent automatically when the network returns, even if the app is closed.
+- **Collections** – switch between HomeBox collections (e.g. a second house), create new ones or delete them
+  from the Locations tab (creating and deleting require your password).
+- **Server administration** (re-authentication with your password): profile, password, API keys,
+  sessions, collection name and currency, members, invitations, notifiers (Shoutrrr), object types,
+  tags (colours, parent tags), CSV export, bill of materials, backups, data-repair actions.
+- **Languages:** English and Polish – *System* (default) / *Polski* / *English* in Settings.
+- **Floating “glass” navigation bar**, light/dark theme, Material You colours, phones and tablets,
+  portrait and landscape.
+
+## Requirements
+
+- HomeBox **0.27 or newer** (the API moved to `/api/v1/entities` and labels became tags in 0.27;
+  older versions are not supported).
+- Android **8.0 (API 26)** or newer.
+
+## Installation
+
+Download an APK from [Releases](../../releases) or build it yourself (below).
+
+| File | For |
+|---|---|
+| `app-arm64-v8a-release.apk` | almost every phone from the last years – **recommended** |
+| `app-universal-release.apk` | if the phone reports “app not compatible”, and for old 32-bit phones |
+| `app-x86_64-release.apk` | emulator |
+
+The APK is split per CPU architecture because the barcode scanner ships a native library for each one.
+
+## Building
+
+### Android Studio
+
+1. Open the project folder (**File → Open**).
+2. Wait for *Gradle sync*. Install *Android SDK Platform 37.2* if asked.
+3. **Build → Generate App Bundles or APKs → Build APK(s)**, or press **Run ▶** with a phone connected.
+
+### Command line
+
+Requires **JDK 17+** (21 recommended) and the **Android SDK** with `platforms;android-37.2`.
+
+```bash
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties
+./gradlew testDebugUnitTest   # unit tests
+./gradlew assembleRelease     # APKs in app/build/outputs/apk/release/
+```
+
+### Release signing
+
+Without configuration, release builds are signed with the debug key (fine for personal use).
+To sign with your own key, copy `keystore.properties.example` to `keystore.properties` and fill it in,
+or set the environment variables `HOMEBOX_KEYSTORE_FILE`, `HOMEBOX_KEYSTORE_PASSWORD`,
+`HOMEBOX_KEY_ALIAS`, `HOMEBOX_KEY_PASSWORD`. Both the properties file and key stores are git-ignored.
+
+> Keep your key safe: an update can only be installed over an app signed with the same key.
+
+## First launch
+
+> **Android 17+:** the system asks for **local network access** – allow it, otherwise a LAN address
+> (e.g. `http://192.168.1.10:3100`) does not respond and only the public address works.
+> You can allow it later in Settings → server addresses (“Allow”) or in the system app settings.
+
+1. **Main address** – usually the LAN address, e.g. `http://192.168.1.10:3100`.
+2. **Backup address** (optional) – the public one, e.g. `https://box.example.com`.
+3. **Test connection**, then sign in with your HomeBox e-mail and password.
+
+`http://` is added automatically for IP addresses and `https://` for domains; suffixes like `/api/v1` are removed.
+
+## Security and privacy
+
+- The session token (and, optionally, the password for automatic re-login) is encrypted with an
+  AES-256 key stored in the **Android Keystore**.
+- Plain HTTP is allowed (for LAN servers); the app warns when a non-local address uses `http://`.
+- Barcode recognition runs on the device; camera images are never sent anywhere.
+- No analytics, no third-party services – the app talks only to your HomeBox server.
+- Signing out deletes the token, the saved password and the offline copy.
+
+## Architecture
+
+- **UI:** Jetpack Compose, Material 3, Navigation Compose (type-safe), Haze (glass bar).
+- **DI:** Hilt. **Network:** Retrofit + OkHttp + kotlinx.serialization, Coil 3 for images.
+- **Offline:** Room (entity snapshot, details, pending-changes queue), `SyncManager`, `NetworkStatus`.
+- **Scanner:** CameraX + ML Kit barcode scanning (bundled model).
+
+```
+app/src/main/java/pl/homebox/client/
+├── data/
+│   ├── labels/       PDF label generation (QR codes drawn as vectors)
+│   ├── local/        DataStore settings, Keystore encryption, session storage, Room database (db/)
+│   ├── offline/      NetworkStatus, OfflineStore, OfflineOps (queue), SyncManager
+│   ├── media/        photo processing (resize, EXIF)
+│   ├── remote/       Retrofit APIs, JSON DTOs, interceptors (auth, failover, X-Tenant, connectivity)
+│   └── repository/   Session, Entity, Attachment, Server, Collection, Admin repositories
+├── domain/model/     models, tree builder, three-way form merge, QR parser, label formats
+├── di/               Hilt modules
+├── ui/               screens: login, items, locations, detail, edit, scanner, settings, admin, offline,
+│                     labels (print sheet), move (bulk move mode)
+└── util/             error messages, language selection (Texts, AppLanguage), Polish collation
+```
+
+Strings live in `res/values/strings.xml` (English, default) and `res/values-pl/strings.xml` (Polish).
+In code use `str(R.string.x)` / `plural(...)` from `util/Texts.kt` – they also work outside Compose.
+Code comments are in Polish.
+
+### HomeBox 0.27 API notes
+
+Things verified against a live server that are easy to get wrong:
+
+- Everything is an **entity** (`/api/v1/entities`); whether it is a location is decided by its type (`/entity-types`, `isLocation`).
+- `POST /users/login` returns the token **with** the `Bearer ` prefix; `GET /users/refresh` returns `raw` **without** it and invalidates the old token. Send `stayLoggedIn` explicitly (28-day instead of 7-day token).
+- The server rejects `Content-Type: application/json; charset=utf-8` (401 on login) – send plain `application/json`.
+- `GET /entities/{id}` does not include children – query `/entities?parentIds=ID` (and again with `isLocation=true` for sub-locations). `page` is required.
+- `/entities/tree` includes archived entities without a flag; `includeArchived=true` (undocumented) works on the list endpoint. The app builds the tree from the full list instead.
+- `PUT /entities/{id}` replaces the whole object: a missing `parentId` removes it from its box, `parentId: ""` returns 500. Dates are `YYYY-MM-DD` or `""`.
+- Deleting a box does not delete its contents – they lose their location (the app offers to move them up).
+- After deleting the main photo the server does not choose a new one (the app does).
+- QR labels (`/labelmaker`) encode paths without a host unless a label base URL is configured: `/item/{id}`, `/location/{id}`, `/a/{assetId}`; look up asset numbers with `GET /assets/{assetId}`.
+- The collection is selected with the `X-Tenant: <groupId>` header. A new collection gets the types “Item” and “Location” created by the server.
+  `DELETE /groups` deletes the collection named by `X-Tenant` (owner only); the server refuses to delete a user’s only collection.
+- Archiving is the `archived` flag of the full object – `PATCH` does not accept it, so the app sends `PUT` with the current state.
+  `PATCH {parentId}` is enough to move an object.
+
+## Contributing
+
+Issues and pull requests are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Copyright (C) 2026 HomeBox Android Client contributors
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+**GNU Affero General Public License version 3** (or any later version) as published by the Free Software
+Foundation – the same license as [HomeBox](https://github.com/sysadminsmedia/homebox) itself.
+It is distributed WITHOUT ANY WARRANTY. See [LICENSE](LICENSE) for the full text.
+
+If you distribute the app (or a modified version), you must also make its source code available under the same license.
+
+The app icon (`art/logo.svg`, generated by `art/make_icon.py`) uses the box from the HomeBox logo
+by [@lakotelman](https://github.com/lakotelman) (AGPL-3.0); the robot is original artwork of this project.

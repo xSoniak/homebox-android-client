@@ -1,0 +1,333 @@
+package pl.homebox.client.ui.detail
+
+import pl.homebox.client.util.plural
+import pl.homebox.client.util.str
+import pl.homebox.client.R
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import android.net.Uri
+import pl.homebox.client.data.repository.AttachmentRepository
+import pl.homebox.client.data.repository.EntityRepository
+import pl.homebox.client.domain.model.Attachment
+import pl.homebox.client.domain.model.AttachmentType
+import pl.homebox.client.data.repository.EntityWithPath
+import pl.homebox.client.ui.navigation.EntityDetailRoute
+import pl.homebox.client.util.toUserMessage
+import javax.inject.Inject
+
+data class EntityDetailUiState(
+    val data: EntityWithPath? = null,
+    val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
+    val error: String? = null,
+    val isDeleting: Boolean = false,
+    /** Krótki komunikat (np. błąd zmiany ilości) do pokazania w pasku na dole. */
+    val message: String? = null,
+    /** Postęp wysyłania zdjęć: (wysłane, wszystkie) albo null. */
+    val upload: Pair<Int, Int>? = null,
+    /** ID załącznika, który właśnie się pobiera/otwiera. */
+    val openingAttachment: String? = null,
+    /** Trwa wysyłanie dokumentu (PDF). */
+    val uploadingDocument: Boolean = false,
+    /** Zaznaczona zawartość (pudełko/lokalizacja) – do przeniesienia lub etykiet. */
+    val selected: Set<String> = emptySet(),
+    /** Tryb zaznaczania włączony (także gdy jeszcze nic nie zaznaczono). */
+    val selecting: Boolean = false,
+    /** Trwa przenoszenie czegoś tutaj („Przenieś tutaj”). */
+    val isMoving: Boolean = false,
+    /** Trwa archiwizacja / przywracanie. */
+    val isArchiving: Boolean = false,
+    /** Ile obiektów leży w środku na wszystkich poziomach (do okna usuwania); null = jeszcze nie policzono. */
+    val contentsCount: Int? = null,
+)
+
+/** Co zrobić z zawartością usuwanego pudełka/lokalizacji. */
+enum class DeleteMode { MOVE_UP, LEAVE, WITH_CONTENTS }
+
+sealed interface DetailEvent {
+    data object Deleted : DetailEvent
+    data class OpenFile(val file: java.io.File, val mimeType: String?) : DetailEvent
+}
+
+@HiltViewModel
+class EntityDetailViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: EntityRepository,
+    private val attachments: AttachmentRepository,
+) : ViewModel() {
+
+    val entityId: String = savedStateHandle.toRoute<EntityDetailRoute>().id
+
+    private val _state = MutableStateFlow(EntityDetailUiState())
+    val state: StateFlow<EntityDetailUiState> = _state.asStateFlow()
+
+    private val _events = Channel<DetailEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+    private var quantityJob: Job? = null
+    private var deleted = false
+
+    init {
+        load()
+        // Po każdej zmianie w aplikacji (edycja, dodanie, usunięcie) – wczytaj ponownie.
+        viewModelScope.launch {
+            repository.changes.drop(1).collect { if (!deleted) load(silent = true) }
+        }
+    }
+
+    fun load(pullToRefresh: Boolean = false, silent: Boolean = false) {
+        _state.update {
+            it.copy(isLoading = it.data == null && !silent, isRefreshing = pullToRefresh, error = null)
+        }
+        viewModelScope.launch {
+            try {
+                val result = repository.getEntity(entityId)
+                _state.update { it.copy(data = result, isLoading = false, isRefreshing = false) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                // Usunięty w międzyczasie (np. razem z pudełkiem) – nie pokazujemy starych danych.
+                val gone = e is retrofit2.HttpException && e.code() == 404
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        data = if (gone) null else it.data,
+                        error = if (gone) str(R.string.detail_gone) else e.toUserMessage(),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Szybka zmiana ilości przyciskami +/−. Ekran zmienia się od razu, a zapis
+     * na serwer idzie po krótkiej przerwie (kilka kliknięć = jedno zapytanie).
+     */
+    fun changeQuantity(delta: Int) {
+        val current = _state.value.data ?: return
+        val newQty = (current.entity.quantity + delta).coerceAtLeast(0.0)
+        if (newQty == current.entity.quantity) return
+        _state.update { it.copy(data = current.copy(entity = current.entity.copy(quantity = newQty))) }
+        quantityJob?.cancel()
+        quantityJob = viewModelScope.launch {
+            delay(600)
+            try {
+                repository.setQuantity(entityId, newQty, current.entity.name)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(message = str(R.string.detail_qty_failed, e.toUserMessage())) }
+                load(silent = true)
+            }
+        }
+    }
+
+    /** Liczy zawartość (z pudełkami w środku) przed pokazaniem okna usuwania. */
+    fun countContents() {
+        viewModelScope.launch {
+            val n = runCatching { repository.countContents(entityId) }.getOrDefault(0)
+            _state.update { it.copy(contentsCount = n) }
+        }
+    }
+
+    /**
+     * Usuwa. MOVE_UP – zawartość trafia tam, gdzie leżało usuwane pudełko (serwer sam nie przenosi
+     * zawartości – zostawiłby ją „bez miejsca”); LEAVE – zostaje bez miejsca;
+     * WITH_CONTENTS – usuwa też wszystko, co jest w środku.
+     */
+    fun delete(mode: DeleteMode) {
+        val entity = _state.value.data?.entity ?: return
+        _state.update { it.copy(isDeleting = true) }
+        viewModelScope.launch {
+            try {
+                deleted = true
+                when (mode) {
+                    DeleteMode.WITH_CONTENTS -> repository.deleteWithContents(entity.id, entity.name)
+                    else -> repository.deleteEntity(
+                        entity.id,
+                        moveChildrenTo = entity.parent?.id,
+                        moveChildren = mode == DeleteMode.MOVE_UP,
+                        name = entity.name,
+                    )
+                }
+                _events.send(DetailEvent.Deleted)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                deleted = false
+                _state.update { it.copy(isDeleting = false, message = str(R.string.common_delete_failed, e.toUserMessage())) }
+                load(silent = true)
+            }
+        }
+    }
+
+    fun messageShown() = _state.update { it.copy(message = null) }
+
+    // ------------------------------------------------------------------ zaznaczanie, przenoszenie, archiwum
+
+    fun startSelection() = _state.update { it.copy(selecting = true) }
+
+    fun toggleSelected(id: String) = _state.update {
+        it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id, selecting = true)
+    }
+
+    fun selectAllChildren() = _state.update { s ->
+        s.copy(selected = s.selected + s.data?.entity?.children.orEmpty().map { it.id })
+    }
+
+    fun clearSelection() = _state.update { it.copy(selected = emptySet(), selecting = false) }
+
+    /** „Przenieś tutaj”: wkłada obiekty [ids] do tego pudełka/lokalizacji. */
+    fun moveHere(ids: List<String>, onDone: () -> Unit) {
+        val entity = _state.value.data?.entity ?: return
+        if (_state.value.isMoving) return
+        _state.update { it.copy(isMoving = true) }
+        viewModelScope.launch {
+            try {
+                val result = repository.moveEntities(ids, entity.id, entity.name)
+                val count = ids.count { it != entity.id }
+                _state.update {
+                    it.copy(
+                        isMoving = false,
+                        message = if (result == EntityRepository.WriteResult.QUEUED) {
+                            plural(R.plurals.move_done_queued, count, count, entity.name)
+                        } else {
+                            plural(R.plurals.move_done, count, count, entity.name)
+                        },
+                    )
+                }
+                onDone()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(isMoving = false, message = str(R.string.move_failed, e.toUserMessage())) }
+            }
+        }
+    }
+
+    /** Przenosi do archiwum albo przywraca z archiwum. */
+    fun setArchived(archived: Boolean) {
+        val entity = _state.value.data?.entity ?: return
+        if (_state.value.isArchiving) return
+        _state.update { it.copy(isArchiving = true) }
+        viewModelScope.launch {
+            try {
+                val result = repository.setArchived(entity.id, archived, entity.name)
+                val queued = result == EntityRepository.WriteResult.QUEUED
+                _state.update {
+                    it.copy(
+                        isArchiving = false,
+                        message = str(
+                            when {
+                                archived && queued -> R.string.archive_done_queued
+                                archived -> R.string.archive_done
+                                queued -> R.string.restore_done_queued
+                                else -> R.string.restore_done
+                            },
+                        ),
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(isArchiving = false, message = str(R.string.common_failed, e.toUserMessage())) }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ zdjęcia
+
+    fun uploadPhotos(uris: List<Uri>) {
+        val entity = _state.value.data?.entity ?: return
+        if (uris.isEmpty() || _state.value.upload != null) return
+        _state.update { it.copy(upload = 0 to uris.size) }
+        viewModelScope.launch {
+            val result = attachments.uploadPhotos(
+                entityId = entityId,
+                uris = uris,
+                hasPrimaryPhoto = entity.photos.any { it.primary },
+                onProgress = { done, total -> _state.update { it.copy(upload = done to total) } },
+            )
+            _state.update {
+                it.copy(
+                    upload = null,
+                    message = when {
+                        result.failed > 0 ->
+                            str(R.string.detail_photos_failed, result.failed, uris.size, result.lastError?.toUserMessage().orEmpty())
+                        result.queued > 0 -> str(R.string.detail_photos_queued)
+                        else -> plural(R.plurals.detail_photos_added, uris.size)
+                    },
+                )
+            }
+        }
+    }
+
+    fun setPrimary(photo: Attachment) {
+        viewModelScope.launch {
+            try {
+                attachments.setPrimary(entityId, photo)
+                _state.update { it.copy(message = str(R.string.detail_primary_set)) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(message = str(R.string.common_failed, e.toUserMessage())) }
+            }
+        }
+    }
+
+    fun deleteAttachment(attachment: Attachment) {
+        val entity = _state.value.data?.entity ?: return
+        viewModelScope.launch {
+            try {
+                attachments.delete(entityId, attachment, remainingPhotos = entity.photos)
+                _state.update { it.copy(message = str(R.string.common_deleted)) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(message = str(R.string.common_delete_failed, e.toUserMessage())) }
+            }
+        }
+    }
+
+    /** Wysyła dokument (PDF) wybrany z telefonu jako instrukcję, paragon, gwarancję lub inny załącznik. */
+    fun uploadDocument(uri: Uri, type: AttachmentType, title: String) {
+        if (_state.value.uploadingDocument) return
+        _state.update { it.copy(uploadingDocument = true) }
+        viewModelScope.launch {
+            try {
+                attachments.uploadDocument(entityId, uri, type, title)
+                _state.update { it.copy(uploadingDocument = false, message = str(R.string.attachment_added)) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(uploadingDocument = false, message = str(R.string.common_failed, e.toUserMessage())) }
+            }
+        }
+    }
+
+    /** Nazwa wybranego pliku – podpowiedź w oknie dodawania. */
+    fun fileName(uri: Uri): String? = attachments.displayName(uri)
+
+    /** Pobiera załącznik (np. PDF) i prosi ekran o otwarcie go w innej aplikacji. */
+    fun openAttachment(attachment: Attachment) {
+        if (_state.value.openingAttachment != null) return
+        _state.update { it.copy(openingAttachment = attachment.id) }
+        viewModelScope.launch {
+            try {
+                val file = attachments.download(entityId, attachment)
+                _events.send(DetailEvent.OpenFile(file, attachment.mimeType))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(message = str(R.string.detail_download_failed, e.toUserMessage())) }
+            } finally {
+                _state.update { it.copy(openingAttachment = null) }
+            }
+        }
+    }
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Konfiguracja bezpieczeństwa sieci.
+
+    Adres serwera wpisuje użytkownik (np. http://192.168.1.10:3100), a Android
+    nie pozwala tu wpisać zakresu adresów IP. Dlatego zwykłe HTTP jest dozwolone
+    globalnie, a aplikacja sama ostrzega, gdy adres ZEWNĘTRZNY używa http://.
+
+    Zaufane są certyfikaty systemowe oraz dodane przez użytkownika
+    (przydatne, gdy serwer używa własnego CA w sieci domowej).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

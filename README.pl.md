@@ -1,0 +1,359 @@
+# HomeBox – klient na Androida
+
+[English](README.md) · **Polski**
+
+Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
+[HomeBox](https://github.com/sysadminsmedia/homebox) **v0.27+**. Łączy się przez REST API (`/api/v1/...`) i nie jest nakładką WebView.
+
+> Nieoficjalny klient – niezwiązany z projektem HomeBox.
+
+## Co potrafi
+
+- Logowanie, dwa adresy serwera z automatycznym przełączaniem, bezpieczne przechowywanie tokena.
+- Lista przedmiotów z wyszukiwaniem, filtrami i sortowaniem; drzewo lokalizacji z liczbą przedmiotów.
+- Szczegóły ze zdjęciami, dodawanie/edycja/usuwanie, „Dodaj tutaj”, „Zapisz i dodaj następny”.
+- Zdjęcia z aparatu i galerii, załączniki (PDF).
+- Skaner etykiet QR (CameraX + ML Kit, na telefonie), latarka, ręczne wpisanie numeru.
+- Tryb offline z kolejką zmian i automatyczną synchronizacją.
+- Zaznaczanie kilku przedmiotów: przenoszenie hurtem do innego pudełka/lokalizacji i etykiety do druku.
+- Etykiety z kodami QR (PDF): pojedyncze z menu ⋮ albo cały arkusz dla zaznaczonych; drukowanie lub udostępnienie.
+- Archiwum w zakładce Lokalizacje – wygodne przywracanie zarchiwizowanych przedmiotów.
+- Dokumenty PDF (instrukcje, paragony, gwarancje): dodawanie z telefonu, otwieranie, usuwanie.
+- Wysyłanie zmian z trybu offline w tle – także gdy aplikacja jest zamknięta.
+- Kolekcje (np. drugi dom): przełączanie, zakładanie i usuwanie (z potwierdzeniem hasłem).
+- Administracja serwera (jak na stronie) z ponownym potwierdzeniem hasłem.
+- Język polski i angielski (Systemowy / Polski / English), motyw jasny/ciemny, telefon i tablet.
+
+---|---|---|
+| 1 | Logowanie, dwa adresy serwera z automatycznym przełączaniem, lista przedmiotów z wyszukiwaniem i sortowaniem, szczegóły ze zdjęciami, ustawienia, pływający „szklany” pasek nawigacji | ✅ |
+| 2 | Zakładka „Lokalizacje” (drzewo z liczbą przedmiotów, wyszukiwanie), filtry listy po lokalizacji (z pudełkami w środku) i tagach | ✅ |
+| 3 | Dodawanie, edycja i usuwanie przedmiotów, pudełek i lokalizacji; szybka zmiana ilości; nowe tagi | ✅ |
+| 4 | Zdjęcia z aparatu i galerii, zdjęcie główne, usuwanie, otwieranie załączników (PDF) | ✅ |
+| 5 | Skaner etykiet QR, latarka, ręczne wpisanie numeru, wyszukiwanie obcych kodów | ✅ |
+| 6 | Tryb offline z kolejką zmian, „Dodaj tutaj”, „Zapisz i dodaj następny”, dopracowanie | ✅ |
+| 7 | Administracja serwera (jak na stronie) z ponownym potwierdzeniem hasłem | ✅ |
+| 8 | Kolekcje (np. drugi dom): przełączanie i zakładanie w zakładce Lokalizacje; język angielski (Systemowy / Polski / English) | ✅ |
+| 9 | Zaznaczanie i przenoszenie hurtem, etykiety QR do druku (PDF), archiwum z przywracaniem, usuwanie kolekcji (hasło) | ✅ |
+
+---
+
+## Instalacja na telefonie – krok po kroku
+
+> **Android 17 i nowsze:** przy pierwszym uruchomieniu system zapyta o **dostęp do sieci lokalnej** – zezwól.
+> Bez tego adres domowy (np. `http://192.168.1.10:3100`) „nie odpowiada” i działa tylko adres publiczny.
+> Zgodę można dać później: Ustawienia aplikacji → przycisk „Zezwól” przy adresach serwera albo ustawienia systemu.
+
+Najpierw trzeba zbudować plik **APK** (instalator aplikacji), potem przenieść go na telefon.
+
+### Krok 1. Zbuduj APK
+
+Wybierz **jeden** z dwóch sposobów.
+
+#### Sposób A – Android Studio (najprościej, z myszką)
+
+1. Pobierz i zainstaluj **Android Studio**: https://developer.android.com/studio
+2. Uruchom je, kliknij **Open** i wskaż folder `homebox-android`.
+3. Poczekaj, aż na dole zniknie pasek postępu „Gradle sync”. Za pierwszym razem pobiera się dużo plików, to potrwa kilka minut.
+   Jeśli pojawi się prośba o doinstalowanie „Android SDK Platform 37.2”, kliknij link w komunikacie i zaakceptuj.
+4. Z menu wybierz **Build → Generate App Bundles or APKs → Build APK(s)**.
+5. Po chwili w prawym dolnym rogu pojawi się „APK(s) generated successfully”. Kliknij **locate**, otworzy się folder z plikiem.
+
+   To wersja *debug*: działa tak samo, tylko jest trochę większa i wolniejsza.
+   Wersję *release* (zalecaną) zbudujesz tak: **Build → Select Build Variant…**, w kolumnie *Active Build Variant* wybierz `release`
+   i ponownie **Build → Build APK(s)**.
+
+#### Sposób B – linia poleceń (Gradle)
+
+Potrzebujesz **JDK 17 lub nowszego** (np. Temurin 21) i **Android SDK** z platformą `android-37.2`.
+
+```bash
+cd homebox-android
+
+# raz: wskaż, gdzie jest Android SDK
+echo "sdk.dir=$HOME/Android/Sdk" > local.properties
+
+# wersja do codziennego użytku (zoptymalizowana)
+./gradlew assembleRelease
+```
+
+### Krok 2. Wybierz właściwy plik
+
+Pliki są w `app/build/outputs/apk/release/` (albo `…/apk/debug/`):
+
+| Plik | Dla kogo |
+|---|---|
+| `app-arm64-v8a-release.apk` (ok. 10 MB) | **prawie każdy telefon z ostatnich lat – weź ten** |
+| `app-universal-release.apk` (ok. 25 MB) | gdy instalacja tamtego zgłosi „aplikacja niezgodna z urządzeniem”, oraz stare telefony 32-bitowe |
+| `app-x86_64-release.apk` | emulator na komputerze |
+
+Jest kilka plików, bo skaner kodów ma osobną bibliotekę dla każdego typu procesora. Jeden plik dla wszystkich ważyłby 25 MB.
+
+### Krok 3. Przenieś na telefon i zainstaluj
+
+**Bez kabla (najprościej):**
+
+1. Wyślij sobie plik `.apk` (np. przez komunikator, e-mail, Dysk Google) albo skopiuj go na telefon.
+2. Na telefonie otwórz plik (np. w aplikacji *Pliki*, w folderze *Pobrane*).
+3. Android zapyta o zgodę na **instalowanie nieznanych aplikacji** z tej aplikacji (np. z *Plików*). Włącz zgodę i wróć.
+4. Kliknij **Zainstaluj**. Jeśli pojawi się ostrzeżenie Play Protect („nieznany deweloper”), wybierz **Zainstaluj mimo to**.
+   To normalne dla aplikacji spoza Sklepu Play.
+
+**Kablem USB (dla zaawansowanych):**
+
+1. Na telefonie: **Ustawienia → Informacje o telefonie →** stuknij 7 razy w **Numer kompilacji** (włączą się „Opcje programisty”).
+2. **Ustawienia → System → Opcje programisty →** włącz **Debugowanie USB**, podłącz kabel i zaakceptuj pytanie na telefonie.
+3. Na komputerze:
+   ```bash
+   ~/Android/Sdk/platform-tools/adb install -r app/build/outputs/apk/release/app-arm64-v8a-release.apk
+   ```
+   W Android Studio wystarczy wybrać telefon na górnym pasku i kliknąć zielony trójkąt **Run ▶**.
+
+### Aktualizacja
+
+Zbuduj nowy APK i zainstaluj go **na wierzch** starej wersji. Dane, logowanie i kopia offline zostają.
+
+> Bez konfiguracji wersja release jest podpisana kluczem debug z Twojego komputera (`~/.android/debug.keystore`).
+> Aktualizacja „na wierzch” działa tylko z tym samym kluczem. Własny klucz: skopiuj `keystore.properties.example`
+> jako `keystore.properties` i uzupełnij (plik i klucze są wykluczone z repozytorium; w CI – zmienne
+> `HOMEBOX_KEYSTORE_FILE`, `HOMEBOX_KEYSTORE_PASSWORD`, `HOMEBOX_KEY_ALIAS`, `HOMEBOX_KEY_PASSWORD`).
+> Wersje release i debug mogą być zainstalowane obok siebie (debug ma dopisek `.debug`).
+
+---
+
+## Pierwsze uruchomienie
+
+1. **Adres główny:** zwykle adres w sieci lokalnej, np. `http://192.168.1.10:3100`.
+2. **Adres zapasowy:** adres zewnętrzny, np. `https://box.example.com`.
+3. Przyciskiem **Testuj połączenie** sprawdzisz oba adresy.
+4. Wpisz e-mail i hasło, a potem kliknij **Zaloguj**.
+
+Nie musisz wpisywać `http://`. Adres IP dostanie `http://`, a domena `https://`. Aplikacja usuwa też końcówki typu `/api/v1`.
+
+### Przełączanie adresów
+
+- Aplikacja najpierw łączy się z adresem, który ostatnio działał.
+- Jeśli serwer nie odpowie w ciągu 4 s, zapytanie idzie na drugi adres i od teraz to on jest używany.
+- Po zmianie sieci (np. powrót do domowego Wi-Fi) aplikacja znów zaczyna od adresu głównego.
+- Przełączenie następuje tylko przy braku połączenia. Gdy serwer odpowie błędem (np. 500), działa, więc nie ma przełączenia.
+- Zmiana domeny (np. z `.pl` na `.com`) to tylko edycja pola w **Ustawieniach** i **Zapisz**, bez przebudowy aplikacji.
+
+---
+
+## Jak korzystać
+
+### Nawigacja
+
+- **Telefon w pionie:** na dole pływa półprzezroczysta kapsuła z zakładkami, a treść przewija się pod nią.
+  Okrągły przycisk 🔍 obok przenosi do listy i od razu ustawia kursor w polu wyszukiwania.
+- **Poziomo lub na tablecie:** ta sama kapsuła stoi pionowo przy lewej krawędzi.
+
+### Dodawanie rzeczy do pudełka lub pokoju
+
+- W szczegółach lokalizacji i pudełka (także pustego) jest przycisk **„+ Dodaj tutaj”**. Formularz otwiera się z już
+  wybranym miejscem. Typ (Przedmiot / Pudełko / Lokalizacja) zmienisz przyciskami na górze formularza.
+- **„Zapisz i dodaj następny”** (na dole formularza, nad klawiaturą) zapisuje i od razu czyści formularz. Zostają miejsce,
+  typ i tagi, a kursor wraca do pola nazwy. U góry widać, co ostatnio dodano i ile jest w tej serii.
+  Tak najszybciej skatalogujesz całe pudełko.
+
+### Tryb offline (np. w piwnicy bez zasięgu)
+
+- Aplikacja trzyma w telefonie **kopię całego HomeBoxa**: listę, drzewo lokalizacji, tagi i szczegóły
+  (a na Wi-Fi także miniatury zdjęć). Kopia odświeża się sama w tle.
+- Bez połączenia u góry pojawia się pastylka **„Tryb offline”**. Wszystko dalej działa na kopii: przeglądanie,
+  wyszukiwanie, filtry, skaner etykiet.
+- **Zmiany offline** (dodanie przedmiotu, pudełka lub lokalizacji, edycja, ilość, usunięcie, zdjęcia, nowe tagi)
+  są zapisywane w telefonie. Pastylka pokazuje, ile czeka (np. „Tryb offline · 5 do wysłania”), a przy obiektach
+  jest ikonka ☁↑. Można offline założyć nowe pudełko i od razu wkładać do niego rzeczy.
+- **Po powrocie zasięgu** zmiany wysyłają się same, w kolejności, w jakiej je zrobiono.
+  Edycja zmienia na serwerze tylko pola, które faktycznie poprawiono, więc nie nadpisze zmian zrobionych w międzyczasie
+  w innych polach (np. z komputera).
+- **Dotknięcie pastylki** otwiera listę zmian: *Wyślij teraz*, *Ponów nieudane* (gdy serwer coś odrzucił,
+  np. obiekt w międzyczasie usunięto) i 🗑 *Odrzuć zmianę*.
+- **Ustawienia → Tryb offline → „Pobierz wszystko teraz”:** pobiera od razu pełną kopię ze szczegółami i miniaturami.
+  Warto to zrobić przed zejściem do piwnicy, zwłaszcza na danych komórkowych.
+- **Nie działa offline:** ustawianie zdjęcia głównego i usuwanie zdjęć. Załączniki PDF działają, jeśli były już raz otwarte.
+- **Wylogowanie** usuwa kopię i niewysłane zmiany. Aplikacja ostrzega, jeśli coś jeszcze czeka na wysłanie.
+
+### Kolekcje – np. drugi dom
+
+Kolekcja to osobny „dom” w HomeBox: własne lokalizacje, przedmioty, tagi i typy.
+
+- **Przełączanie:** w zakładce **Lokalizacje** nad drzewem jest przycisk z nazwą obecnej kolekcji (🏠 Dom ▾).
+  Dotknięcie pokazuje wszystkie kolekcje konta z liczbą przedmiotów. Wybór przełącza całą aplikację:
+  listę, drzewo, skaner, dodawanie i Administrację.
+- **Nowa kolekcja:** „Nowa kolekcja” w tym samym oknie (wymaga podania hasła do konta). Aplikacja od razu się na nią
+  przełącza, ustawia walutę taką jak w obecnej kolekcji i tworzy podstawowe typy obiektów: Lokalizacja, Przedmiot, Pudełko.
+- **Usuwanie kolekcji:** ✕ przy kolekcji na liście (widoczne, gdy konto ma więcej niż jedną kolekcję). Usuwa z serwera
+  całą zawartość – lokalizacje, przedmioty, zdjęcia – dlatego wymaga podania hasła. Jeśli usuwasz otwartą kolekcję,
+  aplikacja przełącza się na domyślną. Usuwać może tylko właściciel kolekcji.
+- **Kolekcja bez typów** (np. założona na stronie): nad drzewem pojawia się karta z przyciskiem „Utwórz podstawowe typy”.
+- **Kopia offline** przechowuje wybraną kolekcję. Po przełączeniu pobiera się od nowa. Gdy w telefonie czekają
+  niewysłane zmiany, przełączenie jest zablokowane, dopóki się nie wyślą.
+- Technicznie: wybrana kolekcja idzie w każdym zapytaniu jako nagłówek `X-Tenant` (tak samo robi strona HomeBox).
+
+### Zaznaczanie i przenoszenie wielu przedmiotów
+
+- **Zaznaczanie:** przytrzymaj przedmiot na liście (zakładka Przedmioty albo „Zawartość” pudełka/lokalizacji).
+  W szczegółach pudełka jest też przycisk ☑ obok „Zawartość”. Dotknięcie kolejnych kart dodaje je do zaznaczenia,
+  ikona „zaznacz wszystko” u góry zaznacza całą listę, ✕ lub „Wstecz” kończy zaznaczanie.
+- **Przenoszenie:** ⋮ → **Przenieś**. Aplikacja przechodzi do zakładki Lokalizacje, a u góry ekranu pojawia się pasek
+  „Przenoszenie: N obiektów” (z przyciskiem *Anuluj*). Wejdź do docelowego pomieszczenia lub pudełka i dotknij
+  **„Przenieś tutaj”** – przycisk jest celowo u góry ekranu, żeby nie trafić go przypadkiem przy przewijaniu.
+  Pudełka nie da się przenieść do niego samego ani do pudełka, które leży w nim.
+- Pojedynczy obiekt przeniesiesz tak samo: ⋮ → **Przenieś** w jego szczegółach.
+- **Offline:** przeniesienie trafia do kolejki i zostanie wysłane po odzyskaniu połączenia.
+
+### Usuwanie pudełka lub lokalizacji z zawartością
+
+Przy usuwaniu pudełka/lokalizacji, w której coś leży, są trzy możliwości: **przenieść zawartość wyżej**
+(domyślnie), **zostawić ją bez miejsca** albo **usunąć razem z całą zawartością**. Ta ostatnia obejmuje też pudełka
+w środku i ich zawartość oraz zarchiwizowane rzeczy, dlatego pokazuje osobne ostrzeżenie z liczbą obiektów
+(„Usuń 6 obiektów”). Serwer HomeBox sam tego nie potrafi – aplikacja usuwa po kolei od najgłębiej położonych.
+
+### Etykiety do druku
+
+- **Jedna etykieta:** w szczegółach przedmiotu, pudełka lub lokalizacji ⋮ → **Etykieta do druku**.
+- **Wiele etykiet:** zaznacz przedmioty (np. całą zawartość pudełka) → ⋮ → **Etykiety do druku**.
+- **Na etykiecie:** kod QR, nazwa, numer zasobu (`#000-123`) i miejsce (np. „Garaż › Regał”).
+- **Formaty:** zwykła kartka A4 z etykietami w dowolnych rozmiarach (mała 50 × 25 mm, średnia 70 × 37, duża 105 × 74,
+  XL 148 × 105 – do wycięcia wzdłuż ramek), arkusze naklejek A4 (40 × 52,5 × 29,7 mm, 24 × 70 × 37 mm, 8 × 105 × 74 mm)
+  oraz drukarki etykiet 62 × 29 mm i 50 × 30 mm (jedna etykieta na stronę).
+- **Kopie i rozmiary:** „Liczba kopii” ustawia, ile razy wydrukować każdą etykietę. Przy kilku obiektach
+  „Ustaw każdą etykietę osobno” pozwala dać np. 2 kopie przedmiotu i 1 dużą etykietę XL pudełka (0 = pomiń). Przy arkuszach można **pominąć pierwsze pola**
+  (częściowo zużyty arkusz) i włączyć **ramki do wycinania** przy druku na zwykłym papierze. Ostatnie ustawienia są zapamiętywane.
+- **Kod QR** ma ten sam format co etykiety drukowane przez HomeBox (`/item/<id>`, `/location/<id>`). Domyślnie z adresem
+  serwera (preferowany adres https) – wtedy zwykły aparat w telefonie otworzy stronę przedmiotu. Skaner aplikacji
+  czyta obie wersje.
+- **Drukuj** otwiera systemowe okno drukowania (drukarka w sieci albo „Zapisz jako PDF”); **Udostępnij PDF** wysyła plik
+  np. do aplikacji drukarki etykiet. Przy formatach z drukarki etykiet rozmiar papieru wybierz w oknie druku lub w aplikacji drukarki.
+- Etykiety powstają z kopii w telefonie, więc działają też offline. Obiekty dodane offline dostaną etykietę po wysłaniu zmian.
+
+### Archiwum
+
+- **Zarchiwizowanie:** w szczegółach ⋮ → **Przenieś do archiwum**. Obiekt znika z list, wyszukiwania i drzewa,
+  ale nie jest usuwany.
+- **Przywracanie:** zakładka **Lokalizacje → Archiwum** pokazuje wszystkie zarchiwizowane obiekty (z wyszukiwaniem).
+  Przycisk **Przywróć** odkłada obiekt tam, gdzie był; przez chwilę można to **cofnąć**. Przywrócić można też
+  z poziomu szczegółów (karta „W archiwum”).
+- Działa offline (zmiana czeka w kolejce).
+
+### Język
+
+**Ustawienia → Wygląd → Język:** *Systemowy* (domyślnie – polski na polskim telefonie, angielski na pozostałych),
+*Polski* albo *English*. Zmiana działa od razu, bez ponownego uruchamiania. Na Androidzie 13+ język aplikacji można
+też zmienić w ustawieniach systemu (Aplikacje → HomeBox → Język).
+
+### Administracja serwera
+
+**Ustawienia → Administracja serwera → „Otwórz administrację”.** Wejście wymaga ponownego podania hasła.
+Odblokowanie trwa 10 minut od ostatniej czynności i znika po ponad 2 minutach poza aplikacją; kłódka u góry blokuje od razu.
+
+| Sekcja | Co można zrobić |
+|---|---|
+| **Konto** | nazwa i e-mail (e-mail = login), zmiana hasła (zapamiętane hasło aktualizuje się samo), klucze API (token widać tylko raz), wylogowanie ze wszystkich urządzeń, usunięcie konta (trzeba wpisać „USUŃ”) |
+| **Kolekcja** | nazwa i waluta, statystyki, członkowie (usuwanie), zaproszenia (kod widać tylko raz), lista Twoich kolekcji |
+| **Powiadomienia** | adresy Shoutrrr (ntfy, Telegram, Discord, Gotify, e-mail…): dodawanie, edycja, włącz/wyłącz, test, usuwanie |
+| **Typy obiektów** | dodawanie, zmiana nazwy, oznaczenie jako lokalizacja, usuwanie |
+| **Tagi** | nazwa, kolor, tag nadrzędny (drzewo tagów), usuwanie |
+| **Narzędzia** | eksport przedmiotów CSV i zestawienie (bill of materials) do „Pobranych”; kopie zapasowe ZIP (tworzenie, pobieranie, usuwanie); naprawy danych (numery zasobu, miniatury, zdjęcia główne, daty, identyfikatory importu); wyczyszczenie inwentarza (trzeba wpisać „USUŃ”) |
+
+Zostają na stronie: import CSV, przywracanie kopii, szablony, dołączanie do cudzej kolekcji kodem.
+Administracja wymaga połączenia z serwerem (nie działa offline).
+
+### Zdjęcia
+
+- **Skąd:** z aparatu (systemowa aplikacja aparatu) albo z galerii (systemowy wybór zdjęć, do 10 naraz, bez dostępu do całej galerii).
+- **Zmniejszanie:** domyślnie zdjęcia są zmniejszane do 2560 px (ok. 1 MB), z poprawnym obrotem według EXIF.
+  Wyłączysz to w *Ustawieniach → Zdjęcia*. Pliki powyżej limitu serwera (ok. 11 MB) są zmniejszane zawsze.
+- **Zarządzanie:** w podglądzie pełnoekranowym ⭐ ustawia zdjęcie główne (miniatura na liście), a 🗑 usuwa zdjęcie.
+- **Offline:** zdjęcia zrobione bez zasięgu widać w szczegółach jako „czekające na wysłanie”.
+- **Załączniki** (np. PDF) otwierają się w aplikacji, która obsługuje dany format.
+
+### Skaner etykiet
+
+- **Zakładka „Skaner”:** skieruj aparat na kod QR z etykiety HomeBox, a aplikacja sama otworzy przedmiot lub lokalizację.
+  Działa także offline (z kopii).
+- **Obsługiwane kody:** etykiety HomeBox (`/item/…`, `/location/…`, `/a/000-123`), także z pełnym adresem dowolnej domeny,
+  oraz sam numer zasobu.
+- **Latarka:** szara ikona oznacza wyłączoną, biała włączoną. Pojawia się tylko w telefonach z lampą błyskową.
+- **⌨:** ręczne wpisanie numeru zasobu, np. `000-123`.
+- **Inny kod** (np. kod kreskowy produktu): aplikacja proponuje wyszukanie go wśród przedmiotów.
+- **Prywatność:** rozpoznawanie odbywa się na telefonie (ML Kit, model wbudowany), obraz z aparatu nigdzie nie jest wysyłany.
+
+### Bezpieczeństwo
+
+- **Token sesji:** zaszyfrowany kluczem AES-256 z Android Keystore (systemowy sejf telefonu).
+- **Hasło:** zapisywane tylko przy opcji „Zapamiętaj hasło”, zaszyfrowane tak samo. Wyłączenie opcji od razu usuwa hasło.
+  Hasła nie ma w kodzie źródłowym.
+- **HTTP:** zwykłe HTTP jest dozwolone (dla adresu lokalnego). Aplikacja ostrzega, gdy adres spoza sieci lokalnej używa `http://`.
+- **Kopia zapasowa systemu:** wyłączona (`allowBackup=false`).
+
+---
+
+## Struktura projektu
+
+```
+app/src/main/java/pl/homebox/client/
+├── data/
+│   ├── labels/       generowanie etykiet PDF (kody QR rysowane wektorowo)
+│   ├── local/        DataStore (ustawienia), szyfrowanie Keystore, zapis sesji
+│   │   └── db/       Room: kopia offline (encje, szczegóły, tagi/typy) + kolejka zmian
+│   ├── offline/      NetworkStatus (online/offline), OfflineStore, OfflineOps, SyncManager
+│   ├── media/        przygotowanie zdjęć (zmniejszanie, EXIF)
+│   ├── remote/       Retrofit API, modele JSON (dto/), interceptory: token, przełączanie serwerów
+│   └── repository/   SessionManager, EntityRepository, AttachmentRepository, Collection-, Admin-, ServerRepository
+├── domain/model/     modele, budowanie drzewa, łączenie zmian (scalanie trójstronne), parser kodów, formaty etykiet
+├── di/               moduły Hilt (OkHttp, Retrofit, Coil, DataStore, Room)
+├── ui/
+│   ├── login/ items/ locations/ detail/ edit/ scanner/ settings/
+│   ├── offline/      pastylka trybu offline i lista zmian
+│   ├── labels/       panel „Etykiety do druku” (podgląd, drukowanie, udostępnianie)
+│   ├── move/         tryb przenoszenia („Przenieś tutaj”)
+│   ├── admin/        administracja serwera (konto, kolekcja, powiadomienia, typy, tagi, narzędzia)
+│   ├── navigation/   trasy + układ z pływającym paskiem
+│   ├── components/   wspólne elementy UI
+│   └── theme/        kolory, motyw jasny/ciemny
+└── util/             komunikaty błędów, wybór języka (Texts, AppLanguage), sortowanie po polsku
+
+app/src/main/res/values/strings.xml      teksty angielskie (domyślne)
+app/src/main/res/values-pl/strings.xml   teksty polskie
+```
+
+Testy jednostkowe: `./gradlew testDebugUnitTest` (34 testy: adresy, drzewo, łączenie zmian, kolejka offline, parser kodów, układ etykiet).
+
+## Endpointy API (HomeBox 0.27, zweryfikowane na żywym serwerze)
+
+| Cel | Endpoint |
+|---|---|
+| Stan serwera | `GET /api/v1/status` |
+| Logowanie | `POST /api/v1/users/login` `{username, password, stayLoggedIn}` → `{token: "Bearer …", expiresAt, attachmentToken}` |
+| Odświeżenie tokena | `GET /api/v1/users/refresh` → `{raw, expiresAt}` (bez „Bearer”, stary token traci ważność) |
+| Lista / wyszukiwanie | `GET /api/v1/entities?q=&page=&pageSize=&tags=&parentIds=&orderBy=&orderDirection=` |
+| Pełna lista (kopia offline, drzewo) | `GET /api/v1/entities?pageSize=1000&includeArchived=true` + to samo z `isLocation=true` (`includeArchived` nie ma w Swaggerze) |
+| Szczegóły | `GET /api/v1/entities/{id}`, ścieżka: `GET /api/v1/entities/{id}/path` (zawartość osobno przez `parentIds`) |
+| Numer zasobu (skaner) | `GET /api/v1/assets/{assetId}` |
+| Typy, tagi | `GET /api/v1/entity-types`, `GET /api/v1/tags`, `POST /api/v1/tags` |
+| Dodaj / zapisz | `POST /api/v1/entities`, `PUT /api/v1/entities/{id}` (pełna podmiana – aplikacja łączy zmiany z aktualnym stanem) |
+| Zmiana ilości / przeniesienie | `PATCH /api/v1/entities/{id}` |
+| Usunięcie | `DELETE /api/v1/entities/{id}` (serwer NIE usuwa zawartości pudełka – aplikacja proponuje ją przenieść) |
+| Zdjęcie / załącznik | `GET /api/v1/entities/{id}/attachments/{attachmentId}` (z nagłówkiem Authorization) |
+| Wysłanie zdjęcia | `POST /api/v1/entities/{id}/attachments` (multipart: file, type=photo, primary, name; limit ok. 11 MB) |
+| Zdjęcie główne | `PUT /api/v1/entities/{id}/attachments/{attachmentId}` `{title, type, primary: true}` |
+| Usunięcie załącznika | `DELETE /api/v1/entities/{id}/attachments/{attachmentId}` (po usunięciu głównego aplikacja wybiera nowe) |
+| Administracja – konto | `GET/PUT/DELETE /api/v1/users/self`, `PUT /users/change-password`, `POST /users/logout/all`, `GET/POST/DELETE /users/self/api-keys` |
+| Administracja – kolekcja | `GET/PUT /api/v1/groups`, `GET /groups/all`, `/groups/statistics`, `/groups/members`, `/groups/invitations`, `GET /currencies` (inną kolekcję wybiera nagłówek `X-Tenant`) |
+| Administracja – reszta | `/notifiers` (+ `POST /notifiers/test?url=`), `/entity-types`, `/tags/{id}`, `/actions/*`, `/group/exports`, `GET /entities/export`, `GET /reporting/bill-of-materials` |
+
+## Licencja
+
+Copyright (C) 2026 HomeBox Android Client contributors
+
+Program jest wolnym oprogramowaniem na licencji **GNU Affero General Public License w wersji 3**
+(lub dowolnej późniejszej) – tej samej co [HomeBox](https://github.com/sysadminsmedia/homebox).
+Jest rozpowszechniany BEZ JAKIEJKOLWIEK GWARANCJI. Pełna treść: [LICENSE](LICENSE) (oficjalnie tylko po angielsku).
+
+W skrócie: możesz używać, zmieniać i rozpowszechniać aplikację; jeśli rozpowszechniasz ją (także zmienioną),
+musisz udostępnić jej kod źródłowy na tej samej licencji.
+
+Ikona aplikacji (`art/logo.svg`, generowana skryptem `art/make_icon.py`) wykorzystuje pudełko z logo HomeBox
+autorstwa [@lakotelman](https://github.com/lakotelman) (AGPL-3.0); robocik to własny rysunek tego projektu.

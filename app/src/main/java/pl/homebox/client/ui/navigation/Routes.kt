@@ -1,0 +1,42 @@
+package pl.homebox.client.ui.navigation
+
+import kotlinx.serialization.Serializable
+
+/*
+ * Trasy nawigacji (type-safe Navigation Compose).
+ */
+
+@Serializable
+data object ItemsRoute
+
+@Serializable
+data object LocationsRoute
+
+@Serializable
+data object ScannerRoute
+
+@Serializable
+data object SettingsRoute
+
+/** Szczegóły przedmiotu, pudełka lub lokalizacji. */
+@Serializable
+data class EntityDetailRoute(val id: String)
+
+/**
+ * Dodawanie (id = null) lub edycja (id != null) przedmiotu/pudełka/lokalizacji.
+ * parentId – gdzie ma leżeć nowy przedmiot; location – nowa lokalizacja.
+ */
+@Serializable
+data class EntityEditRoute(
+    val id: String? = null,
+    val parentId: String? = null,
+    val location: Boolean = false,
+)
+
+/** Administracja serwera HomeBox (po ponownym podaniu hasła). */
+@Serializable
+data object AdminRoute
+
+/** Jedna sekcja administracji – nazwa z [pl.homebox.client.ui.admin.AdminSection]. */
+@Serializable
+data class AdminSectionRoute(val section: String)
