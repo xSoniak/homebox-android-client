@@ -15,22 +15,27 @@ import pl.homebox.client.data.remote.dto.GroupDto
 import pl.homebox.client.data.remote.dto.GroupStatisticsDto
 import pl.homebox.client.data.remote.dto.GroupUpdateDto
 import pl.homebox.client.data.remote.dto.InvitationCreateDto
+import pl.homebox.client.data.remote.dto.InvitationAcceptedDto
 import pl.homebox.client.data.remote.dto.InvitationCreatedDto
 import pl.homebox.client.data.remote.dto.InvitationDto
 import pl.homebox.client.data.remote.dto.MemberDto
 import pl.homebox.client.data.remote.dto.NotifierDto
 import pl.homebox.client.data.remote.dto.NotifierSaveDto
+import pl.homebox.client.data.remote.dto.NotifierTestDto
 import pl.homebox.client.data.remote.dto.TagFullDto
 import pl.homebox.client.data.remote.dto.TagSaveDto
 import pl.homebox.client.data.remote.dto.UserSelfWrapperDto
 import pl.homebox.client.data.remote.dto.UserUpdateDto
 import pl.homebox.client.data.remote.dto.WipeInventoryDto
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.Multipart
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -45,7 +50,8 @@ interface AdminApi {
     @PUT("api/v1/users/self")
     suspend fun updateSelf(@Body body: UserUpdateDto): Response<Unit>
 
-    @PUT("api/v1/users/change-password")
+    /** Uwaga: dokumentacja serwera podaje „/users/change-password”, ale w 0.27 trasa to „/users/self/change-password” (stary adres → 404). */
+    @PUT("api/v1/users/self/change-password")
     suspend fun changePassword(@Body body: ChangePasswordDto): Response<Unit>
 
     @POST("api/v1/users/logout/all")
@@ -88,6 +94,9 @@ interface AdminApi {
     @PUT("api/v1/groups")
     suspend fun updateGroup(@Body body: GroupUpdateDto): GroupDto
 
+    @PUT("api/v1/groups")
+    suspend fun updateGroupOf(@Header(TenantInterceptor.HEADER) groupId: String, @Body body: GroupUpdateDto): GroupDto
+
     @GET("api/v1/currencies")
     suspend fun currencies(): List<CurrencyDto>
 
@@ -106,6 +115,10 @@ interface AdminApi {
     @POST("api/v1/groups/invitations")
     suspend fun createInvitation(@Body body: InvitationCreateDto): InvitationCreatedDto
 
+    /** Dołącza zalogowanego użytkownika do kolekcji z zaproszenia (kod w ścieżce). */
+    @POST("api/v1/groups/invitations/{token}")
+    suspend fun acceptInvitation(@Path("token") token: String): InvitationAcceptedDto
+
     @DELETE("api/v1/groups/invitations/{id}")
     suspend fun deleteInvitation(@Path("id") id: String): Response<Unit>
 
@@ -122,8 +135,12 @@ interface AdminApi {
     @DELETE("api/v1/notifiers/{id}")
     suspend fun deleteNotifier(@Path("id") id: String): Response<Unit>
 
+    /**
+     * Dokumentacja serwera podaje adres jako parametr zapytania, ale HomeBox 0.27 czyta go
+     * z treści JSON (bez niej: 500 „body decoding error: EOF”) – wysyłamy oba.
+     */
     @POST("api/v1/notifiers/test")
-    suspend fun testNotifier(@Query("url") url: String): Response<Unit>
+    suspend fun testNotifier(@Query("url") url: String, @Body body: NotifierTestDto): Response<Unit>
 
     // ---------------------------------------------------------------- typy i tagi
     @GET("api/v1/entity-types")
@@ -177,4 +194,20 @@ interface AdminApi {
 
     @DELETE("api/v1/group/exports/{id}")
     suspend fun deleteExport(@Path("id") id: String): Response<Unit>
+
+    /** Lista kopii i importów wskazanej kolekcji (nagłówek X-Tenant). */
+    @GET("api/v1/group/exports")
+    suspend fun exportsOf(@Header(TenantInterceptor.HEADER) groupId: String): ExportListDto
+
+    /**
+     * Wczytuje plik kopii (ZIP z „Kopii zapasowych”) do wskazanej kolekcji.
+     * Kolekcja musi być pusta (bez przedmiotów, tagów i własnych typów) – inaczej 409.
+     * Serwer odtwarza dane w tle; postęp widać na liście [exportsOf] (kind = "import").
+     */
+    @Multipart
+    @POST("api/v1/group/import")
+    suspend fun importCollection(
+        @Header(TenantInterceptor.HEADER) groupId: String,
+        @Part file: MultipartBody.Part,
+    ): ExportDto
 }

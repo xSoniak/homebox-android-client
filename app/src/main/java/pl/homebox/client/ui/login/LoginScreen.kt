@@ -5,6 +5,11 @@ import androidx.compose.ui.semantics.Role
 
 import pl.homebox.client.util.str
 import pl.homebox.client.R
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import pl.homebox.client.ui.components.LocalNetworkWarning
 import pl.homebox.client.ui.components.rememberLocalNetworkRequester
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +76,7 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
     val focus = LocalFocusManager.current
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     val passwordState = rememberTextFieldState()
+    val repeatState = rememberTextFieldState()
 
     // Pole hasła trzyma własny stan; przekazujemy zmiany do ViewModelu
     // i czyścimy pole, gdy ViewModel wyczyści hasło (np. po wylogowaniu).
@@ -79,6 +85,17 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
     }
     LaunchedEffect(state.password) {
         if (state.password.isEmpty() && passwordState.text.isNotEmpty()) passwordState.clearText()
+    }
+    LaunchedEffect(repeatState) {
+        snapshotFlow { repeatState.text.toString() }.collect(viewModel::onRepeatPasswordChange)
+    }
+    LaunchedEffect(state.repeatPassword) {
+        if (state.repeatPassword.isEmpty() && repeatState.text.isNotEmpty()) repeatState.clearText()
+    }
+    val submit: () -> Unit = {
+        focus.clearFocus()
+        // Android 17+: najpierw zgoda na sieć lokalną (gdy adres jest lokalny).
+        localNetwork.run(listOf(state.primaryUrl, state.secondaryUrl), if (state.registering) viewModel::register else viewModel::login)
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -108,7 +125,7 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                     Column {
                         Text("HomeBox", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            str(R.string.login_subtitle),
+                            str(if (state.registering) R.string.register_subtitle else R.string.login_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -158,13 +175,32 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                 }
 
                 Spacer(Modifier.height(4.dp))
-                Text(str(R.string.login_account), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    str(if (state.registering) R.string.register_title else R.string.login_account),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (state.registering) {
+                    OutlinedTextField(
+                        value = state.name,
+                        onValueChange = viewModel::onNameChange,
+                        label = { Text(str(R.string.register_name)) },
+                        leadingIcon = { Icon(Icons.Outlined.Person, null) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 OutlinedTextField(
                     value = state.username,
                     onValueChange = viewModel::onUsernameChange,
                     label = { Text(str(R.string.common_email)) },
                     leadingIcon = { Icon(Icons.Outlined.Email, null) },
                     singleLine = true,
+                    isError = state.registering && state.username.isNotBlank() && !state.emailValid,
+                    supportingText = if (state.registering && state.username.isNotBlank() && !state.emailValid) {
+                        { Text(str(R.string.account_error_email_invalid)) }
+                    } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -181,13 +217,53 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                         }
                     },
                     textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    onKeyboardAction = {
-                        focus.clearFocus()
-                        viewModel.login()
-                    },
+                    isError = state.registering && state.passwordTooShort,
+                    supportingText = if (state.registering) {
+                        { Text(str(R.string.register_password_hint, LoginUiState.MIN_PASSWORD)) }
+                    } else null,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = if (state.registering) ImeAction.Next else ImeAction.Done,
+                    ),
+                    onKeyboardAction = { if (!state.registering) submit() else focus.moveFocus(FocusDirection.Down) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (state.registering) {
+                    OutlinedSecureTextField(
+                        state = repeatState,
+                        label = { Text(str(R.string.register_repeat_password)) },
+                        leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                        textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+                        isError = state.passwordsDiffer,
+                        supportingText = if (state.passwordsDiffer) {
+                            { Text(str(R.string.admin_passwords_differ)) }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = state.inviteCode,
+                        onValueChange = viewModel::onInviteCodeChange,
+                        label = {
+                            Text(str(if (state.inviteRequired) R.string.register_invite_required else R.string.register_invite_optional))
+                        },
+                        leadingIcon = { Icon(Icons.Outlined.ConfirmationNumber, null) },
+                        singleLine = true,
+                        supportingText = {
+                            Text(
+                                str(
+                                    when (state.serverAllowsRegistration) {
+                                        false -> R.string.register_invite_hint_required
+                                        else -> R.string.register_invite_hint_optional
+                                    },
+                                ),
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 // Cały wiersz (z opisem) zaznacza/odznacza opcję.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -213,12 +289,8 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                 }
 
                 Button(
-                    onClick = {
-                        focus.clearFocus()
-                        // Android 17+: najpierw zgoda na sieć lokalną (gdy adres jest lokalny).
-                        localNetwork.run(listOf(state.primaryUrl, state.secondaryUrl), viewModel::login)
-                    },
-                    enabled = state.canSubmit,
+                    onClick = submit,
+                    enabled = if (state.registering) state.canRegister else state.canSubmit,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     if (state.isLoading) {
@@ -228,8 +300,16 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                     } else {
-                        Text(str(R.string.login_sign_in))
+                        Text(str(if (state.registering) R.string.register_submit else R.string.login_sign_in))
                     }
+                }
+                // Przełącznik: logowanie ↔ zakładanie konta.
+                TextButton(
+                    onClick = { viewModel.setRegistering(!state.registering) },
+                    enabled = !state.isLoading,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text(str(if (state.registering) R.string.register_switch_to_login else R.string.register_switch_to_register))
                 }
             }
         }

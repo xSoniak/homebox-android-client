@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.6.0
+- **Create an account** from the login screen (“No account? Create one”): name, e-mail, password and an optional
+  invitation code or link. The app checks whether the server allows registration – if not, the code is required.
+  Clear messages for a taken e-mail, a wrong or used code, a too short password and the server's rate limit.
+- A new account without a code gets its collection prepared in the app language: collection name, currency from
+  the phone's region, object types (with Box) and the server's sample rooms and tags translated.
+- **Invite people** to the current collection (Locations → collection → “Invite”): number of people, validity,
+  then the code, a link (`…/?token=CODE`, also opens registration on the HomeBox website) and a QR code; copy or share.
+- **Join a collection with a code** (Locations → collection → “Join with code”) – code or the whole link; the app
+  switches to the joined collection. The scanner recognizes invitation QR codes and offers to join.
+- **Restore a backup from a file** (Administration → Tools → Backups → “Restore from file…”): the ZIP is uploaded
+  (streamed, with progress) into a new collection – the server only accepts backups into an empty collection,
+  so existing data is never touched. Damaged files get a clear message and the empty collection is removed.
+- Fixed: **changing the password** never worked – HomeBox 0.27 moved the endpoint to `/users/self/change-password`
+  (its API docs still show the old path). A wrong current password now gets a clear message; new passwords need
+  at least 6 characters (the server does not check this when changing).
+- Fixed: the **notifier test** sent from the edit dialog failed (the server reads the URL from the request body)
+  and its result was hidden behind the dialog – now shown inside it.
+- Wipe inventory: HomeBox 0.27 always deletes locations too, so the misleading “Also delete locations” option was
+  removed and the warning says so. The confirmation word may be typed without Polish letters; checkbox rows toggle
+  when tapping their label.
+- Fixed: after “Log out everywhere” or a deleted account, logging in with another account kept the previous
+  account's collection (“no access” errors). When the server denies access to the chosen collection (e.g. you were
+  removed from it), the app now falls back to your default collection automatically.
+- Fixed: Administration stayed unlocked after logging out and in again (also with another account).
+- The remove button is hidden next to your own account in the members list (the server does not allow it).
+
 ## 0.5.0
 - Android 17: request the new “local network access” permission (`ACCESS_LOCAL_NETWORK`) – without it the LAN server
   address did not respond and the app fell back to the public address. Warning with an “Allow” button when it is missing.

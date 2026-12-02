@@ -168,6 +168,7 @@ fun ScannerScreen(
                 viewModel.reset()
                 onSearch(raw)
             },
+            onJoin = viewModel::joinInvite,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = LocalFloatingBarPadding.current + 8.dp, start = 16.dp, end = 16.dp)
@@ -297,6 +298,7 @@ private fun StatusCard(
     state: ScanState,
     onRetry: () -> Unit,
     onSearch: (String) -> Unit,
+    onJoin: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -340,6 +342,21 @@ private fun StatusCard(
                         }
                         TextButton(onClick = onRetry) { Text(str(R.string.scanner_continue)) }
                     }
+                }
+                is ScanState.Invite -> {
+                    Text(str(R.string.scanner_invite_title), style = MaterialTheme.typography.titleSmall)
+                    Text(str(R.string.scanner_invite_text), style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { onJoin(state.token) }) { Text(str(R.string.join_submit)) }
+                        TextButton(onClick = onRetry) { Text(str(R.string.common_cancel)) }
+                    }
+                }
+                is ScanState.Joined -> {
+                    Text(
+                        str(if (state.switched) R.string.join_done_switched else R.string.join_done, state.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = onRetry) { Text(str(R.string.scanner_continue)) }
                 }
                 is ScanState.Error -> {
                     Text(str(R.string.common_error), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)

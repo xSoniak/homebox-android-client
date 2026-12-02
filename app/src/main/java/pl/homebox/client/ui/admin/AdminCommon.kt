@@ -393,7 +393,7 @@ fun ConfirmDialog(
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     var typed by rememberSaveable { mutableStateOf("") }
-    val ok = requireText == null || typed.trim() == requireText
+    val ok = requireText == null || confirmWordMatches(typed, requireText)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -491,3 +491,14 @@ fun formatBytes(bytes: Long): String = when {
 
 @Composable
 fun rememberAdminSnackbar(): SnackbarHostState = remember { SnackbarHostState() }
+
+/**
+ * Czy wpisane słowo potwierdzenia pasuje: bez względu na wielkość liter i polskie znaki
+ * („usun” = „USUŃ”) – nie każdy ma polską klawiaturę.
+ */
+internal fun confirmWordMatches(typed: String, word: String): Boolean = foldConfirmWord(typed) == foldConfirmWord(word)
+
+private fun foldConfirmWord(text: String): String =
+    java.text.Normalizer.normalize(text.trim().replace('ł', 'l').replace('Ł', 'L'), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .uppercase(java.util.Locale.ROOT)

@@ -13,6 +13,8 @@ package pl.homebox.client.domain.model
 sealed interface ScanTarget {
     data class Entity(val id: String) : ScanTarget
     data class Asset(val assetId: String) : ScanTarget
+    /** Link z zaproszeniem do kolekcji („…/?token=KOD”). */
+    data class Invite(val token: String) : ScanTarget
     data class Unknown(val raw: String) : ScanTarget
 }
 
@@ -27,6 +29,9 @@ object ScanParser {
     fun parse(raw: String): ScanTarget {
         val text = raw.trim()
         if (text.isEmpty()) return ScanTarget.Unknown(raw)
+
+        // Link z zaproszeniem do kolekcji (np. z kodu QR w oknie „Zaproś”).
+        if (InviteCode.isInviteLink(text)) InviteCode.extract(text)?.let { return ScanTarget.Invite(it) }
 
         // Sam numer zasobu albo samo UUID.
         ASSET.matchEntire(text)?.let { return ScanTarget.Asset(it.groupValues[1]) }

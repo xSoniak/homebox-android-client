@@ -3,6 +3,10 @@ package pl.homebox.client.data.repository
 import pl.homebox.client.util.plural
 import pl.homebox.client.util.str
 import pl.homebox.client.R
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import pl.homebox.client.di.ApplicationScope
+import pl.homebox.client.data.remote.ActiveCollection
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import kotlinx.coroutines.async
@@ -83,7 +87,20 @@ class EntityRepository @Inject constructor(
     private val api: HomeBoxApi,
     private val store: OfflineStore,
     private val network: NetworkStatus,
+    activeCollection: ActiveCollection,
+    @ApplicationScope scope: CoroutineScope,
 ) {
+    init {
+        // Aplikacja wróciła do kolekcji domyślnej (brak dostępu do wybranej) – kopia offline
+        // należy do tamtej kolekcji, więc pobieramy dane od nowa.
+        scope.launch {
+            activeCollection.accessLost.collect {
+                runCatching { store.clearAll() }
+                onCollectionChanged()
+            }
+        }
+    }
+
     private val _changes = MutableStateFlow(0L)
 
     /**
@@ -272,7 +289,7 @@ class EntityRepository @Inject constructor(
             when (target) {
                 is ScanTarget.Entity -> target.id.takeIf { store.exists(it) }
                 is ScanTarget.Asset -> store.idByAssetId(target.assetId)
-                is ScanTarget.Unknown -> null
+                is ScanTarget.Unknown, is ScanTarget.Invite -> null
             }
         }
         if (!network.isOnline) return cached()
@@ -284,7 +301,7 @@ class EntityRepository @Inject constructor(
                     if (e.code() == 404 || e.code() == 400) null else throw e
                 }
                 is ScanTarget.Asset -> api.byAssetId(target.assetId).items.firstOrNull()?.id
-                is ScanTarget.Unknown -> null
+                is ScanTarget.Unknown, is ScanTarget.Invite -> null
             }
         } catch (e: Exception) {
             if (e is CancellationException || !e.isConnectivityError()) throw e

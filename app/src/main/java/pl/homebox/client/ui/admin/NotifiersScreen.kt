@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -37,7 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import pl.homebox.client.util.toUserMessage
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pl.homebox.client.data.remote.dto.NotifierDto
@@ -48,7 +54,7 @@ import javax.inject.Inject
 @HiltViewModel
 class NotifiersViewModel @Inject constructor(
     private val repo: AdminRepository,
-    lock: AdminLock,
+    private val lock: AdminLock,
 ) : AdminViewModel(lock) {
     private val _items = MutableStateFlow<List<NotifierDto>>(emptyList())
     val items: StateFlow<List<NotifierDto>> = _items.asStateFlow()
@@ -63,6 +69,35 @@ class NotifiersViewModel @Inject constructor(
     fun toggle(n: NotifierDto) = action(null) { repo.saveNotifier(n.id, n.name, n.url, !n.isActive) }
     fun delete(id: String) = action(str(R.string.common_deleted)) { repo.deleteNotifier(id) }
     fun test(url: String) = action(str(R.string.admin_notifier_test_sent), refresh = false) { repo.testNotifier(url) }
+
+    /** Wynik testu z okna edycji – pokazywany w oknie (pasek komunikatów jest pod nim niewidoczny). */
+    private val _dialogTest = MutableStateFlow<DialogTest?>(null)
+    val dialogTest: StateFlow<DialogTest?> = _dialogTest.asStateFlow()
+
+    fun testInDialog(url: String) {
+        if (_dialogTest.value == DialogTest.Sending) return
+        lock.touch()
+        _dialogTest.value = DialogTest.Sending
+        viewModelScope.launch {
+            _dialogTest.value = try {
+                repo.testNotifier(url)
+                DialogTest.Sent
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                DialogTest.Failed(e.toUserMessage())
+            }
+        }
+    }
+
+    fun clearDialogTest() {
+        _dialogTest.value = null
+    }
+}
+
+sealed interface DialogTest {
+    data object Sending : DialogTest
+    data object Sent : DialogTest
+    data class Failed(val message: String) : DialogTest
 }
 
 /** Powiadomienia (Shoutrrr): przypomnienia o gwarancjach i konserwacji – jak na stronie. */
@@ -129,15 +164,20 @@ fun NotifiersScreen(onBack: () -> Unit) {
         }
 
         if (creating || editing != null) {
+            val testResult by vm.dialogTest.collectAsStateWithLifecycle()
             NotifierDialog(
                 initial = editing,
-                onTest = vm::test,
+                testResult = testResult,
+                onTest = vm::testInDialog,
+                onUrlChanged = vm::clearDialogTest,
                 onSave = { name, url, active ->
+                    vm.clearDialogTest()
                     vm.save(editing?.id, name, url, active)
                     creating = false
                     editing = null
                 },
                 onDismiss = {
+                    vm.clearDialogTest()
                     creating = false
                     editing = null
                 },
@@ -162,7 +202,9 @@ fun NotifiersScreen(onBack: () -> Unit) {
 @Composable
 private fun NotifierDialog(
     initial: NotifierDto?,
+    testResult: DialogTest?,
     onTest: (String) -> Unit,
+    onUrlChanged: () -> Unit,
     onSave: (String, String, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -177,7 +219,7 @@ private fun NotifierDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(str(R.string.common_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    url, { url = it },
+                    url, { url = it; onUrlChanged() },
                     label = { Text(str(R.string.admin_notifier_url)) },
                     placeholder = { Text(str(R.string.admin_notifier_url_example)) },
                     isError = url.isNotBlank() && !validUrl,
@@ -188,7 +230,23 @@ private fun NotifierDialog(
                     Text(str(R.string.admin_active), modifier = Modifier.weight(1f))
                     Switch(checked = active, onCheckedChange = { active = it })
                 }
-                TextButton(onClick = { onTest(url) }, enabled = validUrl) { Text(str(R.string.admin_send_test)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onTest(url) }, enabled = validUrl && testResult != DialogTest.Sending) { Text(str(R.string.admin_send_test)) }
+                    if (testResult == DialogTest.Sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                }
+                when (testResult) {
+                    DialogTest.Sent -> Text(
+                        str(R.string.admin_notifier_test_sent_check),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    is DialogTest.Failed -> Text(
+                        str(R.string.admin_notifier_test_failed, testResult.message),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    else -> Unit
+                }
             }
         },
         confirmButton = {

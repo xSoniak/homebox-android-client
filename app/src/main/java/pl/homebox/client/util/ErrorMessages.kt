@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import pl.homebox.client.data.offline.OfflineUnavailableException
 import pl.homebox.client.data.remote.AllServersFailedException
+import pl.homebox.client.data.repository.AccountException
 import pl.homebox.client.data.repository.RequiresConnectionException
 import pl.homebox.client.data.remote.NoServerConfiguredException
 import pl.homebox.client.data.remote.SessionExpiredException
@@ -27,7 +28,7 @@ import javax.net.ssl.SSLPeerUnverifiedException
  * Zamienia wyjątek na zrozumiały komunikat po polsku.
  */
 fun Throwable.toUserMessage(): String = when (this) {
-    is OfflineUnavailableException, is RequiresConnectionException -> message.orEmpty()
+    is OfflineUnavailableException, is RequiresConnectionException, is AccountException -> message.orEmpty()
     is AllServersFailedException ->
         str(R.string.error_all_servers, lastError?.toUserMessage().orEmpty())
     is NoServerConfiguredException -> str(R.string.error_no_server)

@@ -15,7 +15,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,14 +56,33 @@ import pl.homebox.client.data.remote.dto.ExportDto
 import pl.homebox.client.data.repository.AdminLock
 import pl.homebox.client.data.repository.AdminRepository
 import pl.homebox.client.data.repository.AdminRepository.Action
+import pl.homebox.client.data.repository.BackupRestore
+import pl.homebox.client.data.repository.RestoreState
 import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
 class ToolsViewModel @Inject constructor(
     private val repo: AdminRepository,
-    lock: AdminLock,
+    private val restorer: BackupRestore,
+    private val lock: AdminLock,
 ) : AdminViewModel(lock) {
+    /** Przywracanie kopii z pliku (trwa także po wyjściu z ekranu). */
+    val restore: StateFlow<RestoreState?> = restorer.state
+
+    fun describeFile(uri: Uri): Pair<String?, Long?> = restorer.describe(uri)
+
+    fun startRestore(uri: Uri, collectionName: String) {
+        lock.touch()
+        restorer.start(uri, collectionName)
+    }
+
+    /** Po zakończeniu: zamknij komunikat i pokaż listę kopii (po sukcesie – już nowej kolekcji). */
+    fun dismissRestore() {
+        restorer.dismiss()
+        load()
+    }
+
     private val _exports = MutableStateFlow<List<ExportDto>>(emptyList())
     val exports: StateFlow<List<ExportDto>> = _exports.asStateFlow()
 
@@ -100,6 +128,15 @@ class ToolsViewModel @Inject constructor(
     }
 }
 
+/** Wpis po przywróceniu kopii z pliku (serwer nie pozwala go pobrać). */
+private val ExportDto.isImport: Boolean get() = kind == "import"
+
+/** Nazwa nowej kolekcji: data z nazwy pliku kopii („homebox-backup-2026-12-02.zip”) albo dzisiejsza. */
+private fun defaultRestoreName(fileName: String?): String {
+    val date = fileName?.let { Regex("\\d{4}-\\d{2}-\\d{2}").find(it)?.value } ?: LocalDate.now().toString()
+    return str(R.string.backup_restore_default_name, date)
+}
+
 private val ExportDto.inProgress: Boolean get() = status == "pending" || status == "running" || status == "processing"
 
 private data class ActionInfo(val action: Action, @StringRes val titleRes: Int, @StringRes val descriptionRes: Int) {
@@ -126,6 +163,12 @@ fun ToolsScreen(onBack: () -> Unit) {
         var confirmAction by remember { mutableStateOf<ActionInfo?>(null) }
         var deleteBackup by remember { mutableStateOf<ExportDto?>(null) }
         var confirmWipe by rememberSaveable { mutableStateOf(false) }
+        val restore by vm.restore.collectAsStateWithLifecycle()
+        val restoring = restore is RestoreState.Uploading || restore is RestoreState.Processing
+        var restoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+        val pickBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) restoreUri = uri }
+        // Po udanym przywróceniu lista kopii dotyczy już nowej kolekcji.
+        LaunchedEffect(restore is RestoreState.Done) { if (restore is RestoreState.Done) vm.load() }
         val today = LocalDate.now().toString()
 
         AdminContent(vm) {
@@ -168,6 +211,8 @@ fun ToolsScreen(onBack: () -> Unit) {
                             Text(formatServerDate(e.createdAt), style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 when {
+                                    e.isImport && e.inProgress -> str(R.string.backup_restore_processing, e.progress)
+                                    e.isImport && e.status == "completed" -> str(R.string.backup_restore_imported_row, formatBytes(e.sizeBytes))
                                     e.inProgress -> str(R.string.admin_backup_progress, e.progress)
                                     e.status == "completed" -> formatBytes(e.sizeBytes)
                                     else -> str(R.string.admin_backup_error, e.error ?: e.status)
@@ -177,7 +222,7 @@ fun ToolsScreen(onBack: () -> Unit) {
                             )
                             if (e.inProgress) LinearProgressIndicator(progress = { e.progress / 100f }, modifier = Modifier.fillMaxWidth())
                         }
-                        if (e.status == "completed") {
+                        if (e.status == "completed" && !e.isImport) {
                             IconButton(
                                 onClick = {
                                     vm.download(
@@ -197,6 +242,15 @@ fun ToolsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     Text(str(R.string.admin_create_backup))
                 }
+                OutlinedButton(
+                    onClick = { pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+                    enabled = !busy && !restoring,
+                ) {
+                    Icon(Icons.Outlined.Restore, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(str(R.string.backup_restore_button))
+                }
+                restore?.let { RestoreProgress(it, onDismiss = vm::dismissRestore) }
             }
 
             AdminCard(str(R.string.admin_repairs), str(R.string.admin_repairs_sub)) {
@@ -223,13 +277,25 @@ fun ToolsScreen(onBack: () -> Unit) {
         confirmAction?.let { a ->
             ConfirmDialog(
                 title = a.title + "?",
-                text = a.description + str(R.string.admin_whole_collection),
+                text = a.description + "\n\n" + str(R.string.admin_whole_collection),
                 confirmLabel = str(R.string.admin_run),
                 onConfirm = {
                     confirmAction = null
                     vm.runAction(a.action)
                 },
                 onDismiss = { confirmAction = null },
+            )
+        }
+        restoreUri?.let { uri ->
+            val (fileName, size) = remember(uri) { vm.describeFile(uri) }
+            RestoreDialog(
+                fileLabel = listOfNotNull(fileName, size?.let(::formatBytes)).joinToString(" · ").ifEmpty { uri.lastPathSegment.orEmpty() },
+                defaultName = remember(uri) { defaultRestoreName(fileName) },
+                onConfirm = { name ->
+                    restoreUri = null
+                    vm.startRestore(uri, name)
+                },
+                onDismiss = { restoreUri = null },
             )
         }
         deleteBackup?.let { e ->
@@ -246,7 +312,6 @@ fun ToolsScreen(onBack: () -> Unit) {
             )
         }
         if (confirmWipe) {
-            var withLocations by rememberSaveable { mutableStateOf(false) }
             var withTags by rememberSaveable { mutableStateOf(false) }
             var withMaintenance by rememberSaveable { mutableStateOf(false) }
             ConfirmDialog(
@@ -256,13 +321,13 @@ fun ToolsScreen(onBack: () -> Unit) {
                 destructive = true,
                 requireText = str(R.string.admin_confirm_word),
                 extra = {
-                    CheckRow(str(R.string.admin_wipe_locations), withLocations) { withLocations = it }
                     CheckRow(str(R.string.admin_wipe_tags), withTags) { withTags = it }
                     CheckRow(str(R.string.admin_wipe_maintenance), withMaintenance) { withMaintenance = it }
                 },
                 onConfirm = {
                     confirmWipe = false
-                    vm.wipe(withLocations, withTags, withMaintenance)
+                    // HomeBox 0.27 i tak usuwa wszystkie obiekty, także lokalizacje (opcja serwera nie działa).
+                    vm.wipe(locations = true, tags = withTags, maintenance = withMaintenance)
                 },
                 onDismiss = { confirmWipe = false },
             )
@@ -272,8 +337,70 @@ fun ToolsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun CheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
         Text(label, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun RestoreDialog(fileLabel: String, defaultName: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(defaultName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Restore, null) },
+        title = { Text(str(R.string.backup_restore_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(str(R.string.backup_restore_text, fileLabel), style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(str(R.string.backup_restore_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(str(R.string.backup_restore_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.common_cancel)) } },
+    )
+}
+
+@Composable
+private fun RestoreProgress(state: RestoreState, onDismiss: () -> Unit) {
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (state) {
+            is RestoreState.Uploading -> {
+                if (state.total > 0) {
+                    val pct = (state.sent * 100 / state.total).toInt().coerceIn(0, 100)
+                    Text(str(R.string.backup_restore_uploading, pct), style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    Text(str(R.string.backup_restore_uploading_size, formatBytes(state.sent)), style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                Text(str(R.string.backup_restore_keep_open), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            is RestoreState.Processing -> {
+                Text(str(R.string.backup_restore_processing, state.progress), style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                Text(str(R.string.backup_restore_keep_open), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            is RestoreState.Done -> {
+                Text(str(R.string.backup_restore_done, state.collectionName), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onDismiss) { Text(str(R.string.common_ok)) }
+            }
+            is RestoreState.Failed -> {
+                Text(state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onDismiss) { Text(str(R.string.common_ok)) }
+            }
+        }
     }
 }

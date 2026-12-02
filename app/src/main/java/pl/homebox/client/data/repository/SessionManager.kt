@@ -73,6 +73,10 @@ class SessionManager @Inject constructor(
     suspend fun login(username: String, password: String, rememberPassword: Boolean) {
         val user = username.trim()
         val response = api.get().login(LoginRequestDto(user, password, stayLoggedIn = true))
+        // Inne konto niż poprzednio (np. po wygaśnięciu sesji albo „Wyloguj wszędzie”): wybrana kolekcja
+        // i kopia offline należą do poprzedniego konta – zaczynamy od kolekcji domyślnej nowego.
+        val previous = settings.lastUsername.first()
+        if (previous != null && !previous.equals(user, ignoreCase = true)) forgetAccountData()
         saveLoggedIn(response, user)
         if (rememberPassword) store.savePassword(password) else store.clearPassword()
         settings.setRememberPassword(rememberPassword)
@@ -180,7 +184,7 @@ class SessionManager @Inject constructor(
         }
         session = null
         store.clearAll()
-        runCatching { offlineStore.get().clearAll() }
+        forgetAccountData()
         _state.value = SessionState.LoggedOut(str(R.string.session_logged_out_everywhere))
     }
 
@@ -188,7 +192,7 @@ class SessionManager @Inject constructor(
     suspend fun onAccountDeleted() {
         session = null
         store.clearAll()
-        runCatching { offlineStore.get().clearAll() }
+        forgetAccountData()
         _state.value = SessionState.LoggedOut(str(R.string.session_account_deleted))
     }
 
@@ -206,6 +210,12 @@ class SessionManager @Inject constructor(
     suspend fun setRememberPassword(enabled: Boolean) {
         settings.setRememberPassword(enabled)
         if (!enabled) store.clearPassword()
+    }
+
+    /** Wybrana kolekcja i kopia offline konta – do usunięcia, gdy konto się zmienia albo znika. */
+    private suspend fun forgetAccountData() {
+        settings.setActiveCollection(null)
+        runCatching { offlineStore.get().clearAll() }
     }
 
     private fun expire() {

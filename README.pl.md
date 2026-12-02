@@ -20,6 +20,8 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 - Archiwum w zakładce Lokalizacje – wygodne przywracanie zarchiwizowanych przedmiotów.
 - Dokumenty PDF (instrukcje, paragony, gwarancje): dodawanie z telefonu, otwieranie, usuwanie.
 - Wysyłanie zmian z trybu offline w tle – także gdy aplikacja jest zamknięta.
+- Zakładanie kont w aplikacji (także z kodem zaproszenia, gdy rejestracja na serwerze jest wyłączona), zapraszanie
+  innych kodem, linkiem albo kodem QR i dołączanie do cudzej kolekcji kodem.
 - Kolekcje (np. drugi dom): przełączanie, zakładanie i usuwanie (z potwierdzeniem hasłem).
 - Administracja serwera (jak na stronie) z ponownym potwierdzeniem hasłem.
 - Język polski i angielski (Systemowy / Polski / English), motyw jasny/ciemny, telefon i tablet.
@@ -191,6 +193,19 @@ Kolekcja to osobny „dom” w HomeBox: własne lokalizacje, przedmioty, tagi i 
   niewysłane zmiany, przełączenie jest zablokowane, dopóki się nie wyślą.
 - Technicznie: wybrana kolekcja idzie w każdym zapytaniu jako nagłówek `X-Tenant` (tak samo robi strona HomeBox).
 
+### Konta i zaproszenia
+
+- **Nowe konto:** na ekranie logowania „Nie masz konta? Załóż je” – imię, e-mail, hasło (min. 6 znaków)
+  i opcjonalnie kod zaproszenia. Bez kodu powstaje własna, nowa kolekcja (aplikacja nadaje jej nazwę, walutę z regionu
+  telefonu, typy obiektów i tłumaczy przykładowe pomieszczenia i tagi z serwera). Z kodem konto dołącza do kolekcji
+  osoby zapraszającej. Jeśli rejestracja na serwerze jest wyłączona (`HBOX_OPTIONS_ALLOW_REGISTRATION=false`),
+  aplikacja to wykrywa i wymaga kodu – z kodem konto da się założyć mimo wyłączonej rejestracji.
+- **Zaproszenie:** Lokalizacje → nazwa kolekcji → **Zaproś** – liczba osób i ważność (1/7/30 dni), potem kod,
+  link i kod QR. Link `adres-serwera/?token=KOD` otwiera też formularz rejestracji na stronie HomeBox.
+  Kod widać tylko raz; zapraszać może właściciel kolekcji.
+- **Dołączenie kodem:** Lokalizacje → nazwa kolekcji → **Dołącz kodem** (sam kod albo cały link) – aplikacja
+  przełącza się na nową kolekcję. Skaner rozpoznaje kod QR z zaproszeniem i pyta, czy dołączyć.
+
 ### Zaznaczanie i przenoszenie wielu przedmiotów
 
 - **Zaznaczanie:** przytrzymaj przedmiot na liście (zakładka Przedmioty albo „Zawartość” pudełka/lokalizacji).
@@ -255,9 +270,9 @@ Odblokowanie trwa 10 minut od ostatniej czynności i znika po ponad 2 minutach p
 | **Powiadomienia** | adresy Shoutrrr (ntfy, Telegram, Discord, Gotify, e-mail…): dodawanie, edycja, włącz/wyłącz, test, usuwanie |
 | **Typy obiektów** | dodawanie, zmiana nazwy, oznaczenie jako lokalizacja, usuwanie |
 | **Tagi** | nazwa, kolor, tag nadrzędny (drzewo tagów), usuwanie |
-| **Narzędzia** | eksport przedmiotów CSV i zestawienie (bill of materials) do „Pobranych”; kopie zapasowe ZIP (tworzenie, pobieranie, usuwanie); naprawy danych (numery zasobu, miniatury, zdjęcia główne, daty, identyfikatory importu); wyczyszczenie inwentarza (trzeba wpisać „USUŃ”) |
+| **Narzędzia** | eksport przedmiotów CSV i zestawienie (bill of materials) do „Pobranych”; kopie zapasowe ZIP (tworzenie, pobieranie, usuwanie, **przywracanie z pliku** – do nowej kolekcji, obecne dane się nie zmieniają); naprawy danych (numery zasobu, miniatury, zdjęcia główne, daty, identyfikatory importu); wyczyszczenie inwentarza – wszystkie przedmioty **i lokalizacje** (trzeba wpisać „USUŃ”, można też „usun”) |
 
-Zostają na stronie: import CSV, przywracanie kopii, szablony, dołączanie do cudzej kolekcji kodem.
+Zostają na stronie: import CSV i szablony.
 Administracja wymaga połączenia z serwerem (nie działa offline).
 
 ### Zdjęcia
@@ -319,7 +334,7 @@ app/src/main/res/values/strings.xml      teksty angielskie (domyślne)
 app/src/main/res/values-pl/strings.xml   teksty polskie
 ```
 
-Testy jednostkowe: `./gradlew testDebugUnitTest` (34 testy: adresy, drzewo, łączenie zmian, kolejka offline, parser kodów, układ etykiet).
+Testy jednostkowe: `./gradlew testDebugUnitTest` (39 testów: adresy, drzewo, łączenie zmian, kolejka offline, parser kodów, układ etykiet, kody zaproszeń).
 
 ## Endpointy API (HomeBox 0.27, zweryfikowane na żywym serwerze)
 

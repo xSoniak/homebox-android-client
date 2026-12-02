@@ -2,6 +2,7 @@ package pl.homebox.client.ui.admin
 
 import pl.homebox.client.util.str
 import pl.homebox.client.R
+import pl.homebox.client.ui.login.LoginUiState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -259,9 +260,17 @@ private fun PasswordCard(busy: Boolean, changedCounter: Int, onChange: (String, 
         }
     }
     val mismatch = repeat.text.isNotEmpty() && repeat.text.toString() != new.text.toString()
+    // Serwer przy zmianie hasła nie sprawdza długości (przy rejestracji – tak), pilnujemy tego sami.
+    val tooShort = new.text.isNotEmpty() && new.text.length < LoginUiState.MIN_PASSWORD
     AdminCard(str(R.string.admin_change_password_title), str(R.string.admin_change_password_sub)) {
         OutlinedSecureTextField(state = current, label = { Text(str(R.string.admin_current_password)) }, modifier = Modifier.fillMaxWidth())
-        OutlinedSecureTextField(state = new, label = { Text(str(R.string.admin_new_password)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedSecureTextField(
+            state = new,
+            label = { Text(str(R.string.admin_new_password)) },
+            isError = tooShort,
+            supportingText = if (tooShort) ({ Text(str(R.string.account_error_password_short)) }) else null,
+            modifier = Modifier.fillMaxWidth(),
+        )
         OutlinedSecureTextField(
             state = repeat,
             label = { Text(str(R.string.admin_repeat_password)) },
@@ -271,7 +280,7 @@ private fun PasswordCard(busy: Boolean, changedCounter: Int, onChange: (String, 
         )
         Button(
             onClick = { onChange(current.text.toString(), new.text.toString()) },
-            enabled = !busy && current.text.isNotEmpty() && new.text.isNotEmpty() && !mismatch && repeat.text.isNotEmpty(),
+            enabled = !busy && current.text.isNotEmpty() && new.text.isNotEmpty() && !tooShort && !mismatch && repeat.text.isNotEmpty(),
         ) { Text(str(R.string.admin_change_password)) }
     }
 }

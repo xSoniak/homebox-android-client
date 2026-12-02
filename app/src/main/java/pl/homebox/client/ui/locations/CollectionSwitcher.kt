@@ -1,6 +1,28 @@
 package pl.homebox.client.ui.locations
 
 import androidx.compose.foundation.clickable
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import pl.homebox.client.data.repository.AccountRepository
+import pl.homebox.client.data.repository.Invitation
+import pl.homebox.client.data.repository.JoinedCollection
+import pl.homebox.client.ui.components.QrImage
+import pl.homebox.client.util.formatDateTime
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -86,6 +108,10 @@ data class CollectionsUiState(
     val missingTypes: Boolean = false,
     /** Podane hasło było błędne (okno dodawania/usuwania zostaje otwarte). */
     val wrongPassword: Boolean = false,
+    /** Właśnie utworzone zaproszenie (kod widać tylko teraz). */
+    val invitation: Invitation? = null,
+    /** Błąd w oknie zaproszenia / dołączania (okno zostaje otwarte). */
+    val dialogError: String? = null,
 )
 
 /** Hasło nie pasuje – dodanie/usunięcie kolekcji wymaga potwierdzenia hasłem konta. */
@@ -95,6 +121,7 @@ private class WrongPasswordException : Exception()
 class CollectionsViewModel @Inject constructor(
     private val repo: CollectionRepository,
     private val session: SessionManager,
+    private val accounts: AccountRepository,
     entities: EntityRepository,
 ) : ViewModel() {
     val current: StateFlow<CollectionInfo?> = repo.current
@@ -153,6 +180,41 @@ class CollectionsViewModel @Inject constructor(
     }
 
     fun clearPasswordError() = _state.update { it.copy(wrongPassword = false) }
+
+    fun clearDialog() = _state.update { it.copy(invitation = null, dialogError = null) }
+
+    /** Tworzy zaproszenie do obecnej kolekcji (kod + link + kod QR). */
+    fun createInvitation(uses: Int, validDays: Int) {
+        if (_state.value.working) return
+        _state.update { it.copy(working = true, dialogError = null) }
+        viewModelScope.launch {
+            try {
+                val inv = accounts.createInvitation(uses, validDays)
+                _state.update { it.copy(working = false, invitation = inv) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _state.update { it.copy(working = false, dialogError = e.toUserMessage()) }
+            }
+        }
+    }
+
+    /** Dołącza do kolekcji kodem (albo linkiem) i – jeśli się da – przełącza na nią. */
+    fun join(code: String, onDone: (JoinedCollection) -> Unit) {
+        if (_state.value.working) return
+        _state.update { it.copy(working = true, dialogError = null) }
+        viewModelScope.launch {
+            try {
+                val joined = accounts.join(code)
+                _state.update { it.copy(working = false) }
+                onDone(joined)
+                loadList()
+                checkTypes()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _state.update { it.copy(working = false, dialogError = e.toUserMessage()) }
+            }
+        }
+    }
 
     fun switchTo(c: CollectionInfo, onDone: () -> Unit) = work({ repo.switchTo(c) }, onDone)
 
@@ -233,6 +295,9 @@ private fun MissingTypesCard(working: Boolean, onCreate: () -> Unit) {
 private fun CollectionsSheet(state: CollectionsUiState, vm: CollectionsViewModel, onDismiss: () -> Unit) {
     var newDialog by rememberSaveable { mutableStateOf(false) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var inviteDialog by rememberSaveable { mutableStateOf(false) }
+    var joinDialog by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
             Text(stringResource(R.string.collections_title), style = MaterialTheme.typography.titleLarge)
@@ -288,10 +353,23 @@ private fun CollectionsSheet(state: CollectionsUiState, vm: CollectionsViewModel
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            OutlinedButton(onClick = { newDialog = true }, enabled = !state.working) {
-                Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.collections_new))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedButton(onClick = { newDialog = true }, enabled = !state.working) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.collections_new))
+                }
+                // Zaproszenie do obecnej (zaznaczonej) kolekcji – kod, link i kod QR.
+                OutlinedButton(onClick = { vm.clearDialog(); inviteDialog = true }, enabled = !state.working) {
+                    Icon(Icons.Outlined.PersonAdd, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.invite_action))
+                }
+                OutlinedButton(onClick = { vm.clearDialog(); joinDialog = true }, enabled = !state.working) {
+                    Icon(Icons.Outlined.GroupAdd, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.join_action))
+                }
             }
             Text(
                 stringResource(R.string.collections_offline_note),
@@ -316,6 +394,36 @@ private fun CollectionsSheet(state: CollectionsUiState, vm: CollectionsViewModel
             onDismiss = {
                 newDialog = false
                 vm.clearPasswordError()
+            },
+        )
+    }
+    if (inviteDialog) {
+        InviteDialog(
+            collectionName = state.list.firstOrNull { it.isActive }?.name,
+            state = state,
+            onCreate = vm::createInvitation,
+            onDismiss = {
+                inviteDialog = false
+                vm.clearDialog()
+            },
+        )
+    }
+    if (joinDialog) {
+        JoinDialog(
+            working = state.working,
+            error = state.dialogError,
+            onJoin = { code ->
+                vm.join(code) { joined ->
+                    joinDialog = false
+                    val text = if (joined.switched) context.getString(R.string.join_done_switched, joined.name)
+                    else context.getString(R.string.join_done, joined.name)
+                    android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+                    if (joined.switched) onDismiss()
+                }
+            },
+            onDismiss = {
+                joinDialog = false
+                vm.clearDialog()
             },
         )
     }
@@ -445,3 +553,159 @@ private fun NewCollectionDialog(
         dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
+
+/**
+ * Zaproszenie do kolekcji: najpierw liczba osób i ważność, potem kod, link i kod QR.
+ * Kod widać tylko teraz – serwer przechowuje go zaszyfrowany.
+ */
+@Composable
+private fun InviteDialog(
+    collectionName: String?,
+    state: CollectionsUiState,
+    onCreate: (uses: Int, days: Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var uses by rememberSaveable { mutableStateOf(1) }
+    var days by rememberSaveable { mutableStateOf(7) }
+    val inv = state.invitation
+    AlertDialog(
+        onDismissRequest = { if (!state.working) onDismiss() },
+        icon = { Icon(Icons.Outlined.PersonAdd, null) },
+        title = { Text(stringResource(R.string.invite_title, inv?.collectionName?.takeIf { it.isNotBlank() } ?: collectionName.orEmpty())) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                if (inv == null) {
+                    Text(stringResource(R.string.invite_intro), style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.invite_uses), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { uses-- }, enabled = uses > 1) { Icon(Icons.Outlined.Remove, stringResource(R.string.detail_qty_decrease)) }
+                        Text(uses.toString(), style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { uses++ }, enabled = uses < 100) { Icon(Icons.Outlined.Add, stringResource(R.string.detail_qty_increase)) }
+                    }
+                    Text(stringResource(R.string.invite_valid), style = MaterialTheme.typography.bodyMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 7, 30).forEach { d ->
+                            FilterChip(
+                                selected = days == d,
+                                onClick = { days = d },
+                                label = { Text(pluralStringResource(R.plurals.invite_days, d, d)) },
+                            )
+                        }
+                    }
+                    state.dialogError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                } else {
+                    Text(stringResource(R.string.invite_created_hint), style = MaterialTheme.typography.bodyMedium)
+                    SelectionContainer {
+                        Text(
+                            inv.token,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    inv.link?.let { link ->
+                        QrImage(
+                            link,
+                            contentDescription = stringResource(R.string.invite_qr),
+                            size = 180.dp,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        )
+                        Text(link, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        pluralStringResource(R.plurals.invite_summary, inv.uses, inv.uses, expiryText(inv.expiresAt)),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        stringResource(R.string.invite_once_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { copyToClipboard(context, inv.token) }) {
+                            Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.invite_copy))
+                        }
+                        Button(onClick = { shareInvitation(context, inv) }) {
+                            Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.invite_share))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (inv == null) {
+                TextButton(onClick = { onCreate(uses, days) }, enabled = !state.working) {
+                    if (state.working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text(stringResource(R.string.invite_create))
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_done)) }
+            }
+        },
+        dismissButton = if (inv == null) {
+            { TextButton(onClick = onDismiss, enabled = !state.working) { Text(stringResource(R.string.common_cancel)) } }
+        } else null,
+    )
+}
+
+/** Dołączenie do kolekcji: kod albo cały link z zaproszenia. */
+@Composable
+private fun JoinDialog(working: Boolean, error: String?, onJoin: (String) -> Unit, onDismiss: () -> Unit) {
+    var code by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!working) onDismiss() },
+        icon = { Icon(Icons.Outlined.GroupAdd, null) },
+        title = { Text(stringResource(R.string.join_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.join_hint), style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    code, { code = it },
+                    label = { Text(stringResource(R.string.join_code)) },
+                    singleLine = true,
+                    isError = error != null,
+                    supportingText = error?.let { e -> { Text(e) } },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onJoin(code) }, enabled = code.isNotBlank() && !working) {
+                if (working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.join_submit))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text(stringResource(R.string.common_cancel)) } },
+    )
+}
+
+private fun copyToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("HomeBox", text))
+    Toast.makeText(context, context.getString(R.string.invite_copied), Toast.LENGTH_SHORT).show()
+}
+
+/** Wiadomość z zaproszeniem (komunikator, e-mail…): nazwa kolekcji, kod i link. */
+private fun shareInvitation(context: Context, inv: Invitation) {
+    val text = buildString {
+        append(context.getString(R.string.invite_share_text, inv.collectionName, inv.token))
+        inv.link?.let { append("\n").append(it) }
+    }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    runCatching { context.startActivity(Intent.createChooser(intent, context.getString(R.string.invite_share))) }
+}
+
+/** Data ważności z serwera (ISO 8601, z przesunięciem strefy albo „Z”) w formacie telefonu. */
+private fun expiryText(iso: String): String = runCatching {
+    formatDateTime(java.time.OffsetDateTime.parse(iso).toInstant())
+}.getOrElse { iso.take(16).replace('T', ' ') }

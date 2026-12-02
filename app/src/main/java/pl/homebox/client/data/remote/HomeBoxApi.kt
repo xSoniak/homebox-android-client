@@ -11,6 +11,7 @@ import pl.homebox.client.data.remote.dto.EntityTypeDto
 import pl.homebox.client.data.remote.dto.LoginRequestDto
 import pl.homebox.client.data.remote.dto.PathItemDto
 import pl.homebox.client.data.remote.dto.RefreshResponseDto
+import pl.homebox.client.data.remote.dto.RegisterRequestDto
 import pl.homebox.client.data.remote.dto.StatusDto
 import pl.homebox.client.data.remote.dto.TagDto
 import pl.homebox.client.data.remote.dto.TokenResponseDto
@@ -54,6 +55,14 @@ interface HomeBoxApi {
     @Headers("${AuthInterceptor.NO_AUTH_HEADER}: true")
     @POST("api/v1/users/login")
     fun loginCall(@Body body: LoginRequestDto): Call<TokenResponseDto>
+
+    /**
+     * Zakłada konto (204). Z kodem zaproszenia ([RegisterRequestDto.token]) konto dołącza do kolekcji
+     * zapraszającego – działa także wtedy, gdy rejestracja na serwerze jest wyłączona.
+     */
+    @Headers("${AuthInterceptor.NO_AUTH_HEADER}: true")
+    @POST("api/v1/users/register")
+    suspend fun register(@Body body: RegisterRequestDto): Response<Unit>
 
     @GET("api/v1/users/refresh")
     suspend fun refresh(): RefreshResponseDto

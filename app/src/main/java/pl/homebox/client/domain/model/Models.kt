@@ -135,4 +135,6 @@ data class ItemQuery(
 data class ServerInfo(
     val title: String,
     val version: String?,
+    /** Serwer pozwala zakładać konta bez zaproszenia. */
+    val allowRegistration: Boolean = false,
 )

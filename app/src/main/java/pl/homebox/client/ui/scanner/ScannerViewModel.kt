@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import pl.homebox.client.data.repository.AccountRepository
 import pl.homebox.client.data.repository.EntityRepository
 import pl.homebox.client.domain.model.ScanParser
 import pl.homebox.client.domain.model.ScanTarget
@@ -27,6 +28,10 @@ sealed interface ScanState {
     /** Kod, który nie jest etykietą HomeBox (np. kod kreskowy produktu). */
     data class Foreign(val raw: String) : ScanState
     data class Error(val message: String) : ScanState
+    /** Zeskanowano zaproszenie do kolekcji – pytamy, czy dołączyć. */
+    data class Invite(val token: String) : ScanState
+    /** Dołączono do kolekcji. */
+    data class Joined(val name: String, val switched: Boolean) : ScanState
 }
 
 sealed interface ScanEvent {
@@ -36,6 +41,7 @@ sealed interface ScanEvent {
 @HiltViewModel
 class ScannerViewModel @Inject constructor(
     private val repository: EntityRepository,
+    private val accounts: AccountRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ScanState>(ScanState.Scanning)
@@ -79,10 +85,14 @@ class ScannerViewModel @Inject constructor(
             _state.value = ScanState.Foreign(target.raw)
             return
         }
+        if (target is ScanTarget.Invite) {
+            _state.value = ScanState.Invite(target.token)
+            return
+        }
         val label = when (target) {
             is ScanTarget.Asset -> "#${target.assetId}"
             is ScanTarget.Entity -> str(R.string.scanner_label_homebox)
-            is ScanTarget.Unknown -> target.raw
+            is ScanTarget.Unknown, is ScanTarget.Invite -> ""
         }
         _state.value = ScanState.Resolving(label)
         viewModelScope.launch {
@@ -94,6 +104,20 @@ class ScannerViewModel @Inject constructor(
                 } else {
                     _state.value = ScanState.NotFound(label)
                 }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.value = ScanState.Error(e.toUserMessage())
+            }
+        }
+    }
+
+    /** „Dołącz” po zeskanowaniu zaproszenia. */
+    fun joinInvite(token: String) {
+        _state.value = ScanState.Resolving(str(R.string.join_title))
+        viewModelScope.launch {
+            try {
+                val joined = accounts.join(token)
+                _state.value = ScanState.Joined(joined.name, joined.switched)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.value = ScanState.Error(e.toUserMessage())

@@ -71,7 +71,7 @@ class ServerRepository @Inject constructor(
                 throw NotHomeBoxException()
             }
             if (status.build == null && status.title == null) throw NotHomeBoxException()
-            ServerInfo(title = status.title ?: "HomeBox", version = status.build?.version)
+            ServerInfo(title = status.title ?: "HomeBox", version = status.build?.version, allowRegistration = status.allowRegistration)
         }
     }
 }

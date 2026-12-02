@@ -2,6 +2,9 @@ package pl.homebox.client.data.remote
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -41,6 +44,21 @@ class ActiveCollection @Inject constructor(
         return _id.value
     }
 
+    private val _accessLost = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Serwer odmówił dostępu do wybranej kolekcji (usunięta, odebrano członkostwo, inne konto). */
+    val accessLost: SharedFlow<Unit> = _accessLost.asSharedFlow()
+
+    /** Wraca do kolekcji domyślnej konta, jeśli [id] nadal jest wybraną kolekcją. */
+    fun onAccessLost(id: String) {
+        synchronized(this) {
+            if (_id.value != id) return
+            runBlocking { settings.setActiveCollection(null) }
+            _id.value = null
+        }
+        _accessLost.tryEmit(Unit)
+    }
+
     suspend fun set(id: String?) {
         settings.setActiveCollection(id)
         _id.value = id
@@ -60,7 +78,15 @@ class TenantInterceptor @Inject constructor(
         val request = chain.request()
         if (request.url.host != ServerUrls.PLACEHOLDER_HOST || request.header(HEADER) != null) return chain.proceed(request)
         val id = collection.current() ?: return chain.proceed(request)
-        return chain.proceed(request.newBuilder().header(HEADER, id).build())
+        val response = chain.proceed(request.newBuilder().header(HEADER, id).build())
+        // Brak dostępu do zapamiętanej kolekcji (np. właściciel usunął nas z niej) – zamiast
+        // wiecznego „brak uprawnień” wracamy do kolekcji domyślnej i ponawiamy zapytanie.
+        if (response.code == 403 && response.peekBody(1024).string().contains("requested tenant", ignoreCase = true)) {
+            response.close()
+            collection.onAccessLost(id)
+            return chain.proceed(request)
+        }
+        return response
     }
 
     companion object {

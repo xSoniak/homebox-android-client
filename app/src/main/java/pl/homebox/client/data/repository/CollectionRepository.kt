@@ -1,6 +1,10 @@
 package pl.homebox.client.data.repository
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import okhttp3.MultipartBody
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +20,8 @@ import pl.homebox.client.data.remote.AdminApi
 import pl.homebox.client.data.remote.dto.EntityTypeSaveDto
 import pl.homebox.client.data.remote.dto.GroupCreateDto
 import pl.homebox.client.data.remote.dto.GroupUpdateDto
+import pl.homebox.client.data.remote.dto.TagSaveDto
+import pl.homebox.client.domain.model.toForm
 import pl.homebox.client.util.polishOrderBy
 import pl.homebox.client.util.str
 import java.io.IOException
@@ -32,6 +38,12 @@ data class CollectionInfo(
     /** Liczba przedmiotów (null = nie udało się pobrać). */
     val itemCount: Int?,
 )
+
+/** Serwer nie odtworzył kopii (np. plik nie jest kopią HomeBox albo jest uszkodzony). */
+class BackupRestoreException(val serverError: String?) : IOException(serverError)
+
+private const val RESTORE_POLL_MS = 1_500L
+private const val RESTORE_MAX_POLL_FAILURES = 10
 
 /** W kolejce offline czekają zmiany – należą do obecnej kolekcji, więc najpierw trzeba je wysłać. */
 class PendingChangesException : IOException(str(R.string.collections_error_pending))
@@ -145,6 +157,130 @@ class CollectionRepository @Inject constructor(
             entities.onCollectionChanged()
             refreshCurrent()
         }
+    }
+
+    /**
+     * Nowe konto (bez zaproszenia) dostaje od serwera kolekcję „<imię>'s Home” z angielskimi typami
+     * i walutą USD. Nadajemy nazwę w języku aplikacji, walutę z ustawień telefonu i polskie/angielskie typy.
+     */
+    suspend fun setUpNewAccount(userName: String) = mutex.withLock {
+        val group = api.group()
+        val serverDefault = "${userName.trim()}'s Home"
+        val name = if (group.name == serverDefault) str(R.string.collection_default_name, userName.trim()) else group.name
+        // Waluta z regionu ustawionego w systemie (np. Polska → PLN), niezależnie od języka aplikacji.
+        val localCurrency = runCatching {
+            val region = android.content.res.Resources.getSystem().configuration.locales.get(0)
+            java.util.Currency.getInstance(region).currencyCode
+        }.getOrNull()
+        val currency = if (group.currency.equals("USD", true) && localCurrency != null) localCurrency else group.currency
+        if (name != group.name || currency != group.currency) {
+            runCatching { api.updateGroup(GroupUpdateDto(name, currency)) }
+        }
+        runCatching { prepareNewCollectionTypes() }
+        localizeServerDefaults()
+        refreshCurrent()
+        entities.onCollectionChanged()
+    }
+
+    /**
+     * Serwer zakłada nowemu kontu przykładowe pomieszczenia i tagi po angielsku
+     * („Garage”, „Kitchen”, „Electronics”…). Tłumaczymy je na język aplikacji –
+     * tylko te, które mają dokładnie domyślną nazwę (zmienionych przez użytkownika nie ruszamy).
+     */
+    private suspend fun localizeServerDefaults() {
+        runCatching {
+            api.tags().forEach { t ->
+                val local = DEFAULT_TAGS[t.name]?.let { str(it) } ?: return@forEach
+                if (local != t.name) {
+                    api.updateTag(t.id, TagSaveDto(id = t.id, name = local, color = t.color, description = t.description, icon = t.icon, parentId = t.parentId))
+                }
+            }
+        }
+        runCatching {
+            entities.getTree(forceRefresh = true).filter { it.isLocation }.forEach { node ->
+                val local = DEFAULT_LOCATIONS[node.name]?.let { str(it) } ?: return@forEach
+                if (local == node.name) return@forEach
+                val source = entities.getEntityForEdit(node.id)
+                var key = 0L
+                val form = source.entity.toForm { key++ }
+                entities.updateEntity(node.id, form, form.copy(name = local))
+            }
+        }
+    }
+
+    private companion object {
+        /** Domyślne nazwy z HomeBox 0.27 (service_user_defaults.go) → tekst w języku aplikacji. */
+        val DEFAULT_LOCATIONS = mapOf(
+            "Living Room" to R.string.default_location_living_room,
+            "Garage" to R.string.default_location_garage,
+            "Kitchen" to R.string.default_location_kitchen,
+            "Bedroom" to R.string.default_location_bedroom,
+            "Bathroom" to R.string.default_location_bathroom,
+            "Office" to R.string.default_location_office,
+            "Attic" to R.string.default_location_attic,
+            "Basement" to R.string.default_location_basement,
+        )
+        val DEFAULT_TAGS = mapOf(
+            "Appliances" to R.string.default_tag_appliances,
+            "Electronics" to R.string.default_tag_electronics,
+            "General" to R.string.default_tag_general,
+            "Important" to R.string.default_tag_important,
+            "Servers" to R.string.default_tag_servers,
+        )
+    }
+
+    /**
+     * Przywraca kopię zapasową (plik ZIP z „Kopii zapasowych”) do NOWEJ kolekcji [name].
+     * Serwer przyjmuje kopię tylko do pustej kolekcji, więc obecne dane się nie zmieniają.
+     * [onProcessing] dostaje postęp odtwarzania na serwerze (0–100). Po sukcesie aplikacja
+     * przechodzi na nową kolekcję; po błędzie pusta kolekcja jest usuwana.
+     */
+    suspend fun restoreBackup(name: String, file: MultipartBody.Part, onProcessing: (Int) -> Unit): CollectionInfo = mutex.withLock {
+        requireOnline()
+        if (store.hasAnyOps()) throw PendingChangesException()
+        val currency = runCatching { api.group().currency }.getOrNull()
+        // Bez przygotowania typów: serwer odrzuca import do kolekcji z własnymi typami.
+        val group = api.createGroup(GroupCreateDto(name.trim()))
+        try {
+            val started = api.importCollection(group.id, file)
+            var job = started
+            var failures = 0
+            while (job.status != "completed") {
+                if (job.status == "failed") throw BackupRestoreException(job.error)
+                onProcessing(job.progress)
+                delay(RESTORE_POLL_MS)
+                val next = runCatching { api.exportsOf(group.id).items.firstOrNull { it.id == started.id } }
+                    .onFailure { if (++failures > RESTORE_MAX_POLL_FAILURES) throw it }
+                    .getOrNull()
+                if (next != null) {
+                    job = next
+                    failures = 0
+                }
+            }
+        } catch (e: Throwable) {
+            // Nie zostawiamy po sobie pustej (albo w połowie wypełnionej) kolekcji.
+            withContext(NonCancellable) { runCatching { api.deleteGroup(group.id) } }
+            throw e
+        }
+        // Kopia nie zawiera waluty – nowa kolekcja dostaje walutę obecnej (serwer ustawia USD).
+        val finalCurrency = currency?.takeIf { it.isNotBlank() && it != group.currency }?.let { c ->
+            runCatching { api.updateGroupOf(group.id, GroupUpdateDto(group.name, c)).currency }.getOrNull()
+        } ?: group.currency
+        active.set(group.id)
+        store.clearAll()
+        val info = CollectionInfo(group.id, group.name, finalCurrency, isActive = true, isDefault = false, itemCount = null)
+        _current.value = info
+        entities.onCollectionChanged()
+        info
+    }
+
+    /** Po dołączeniu do kolekcji kodem: przełącz na nią (jeśli nie ma niewysłanych zmian). */
+    suspend fun switchToJoined(groupId: String): Boolean {
+        val target = list().firstOrNull { it.id == groupId } ?: return false
+        if (target.isActive) return true
+        if (store.hasAnyOps()) return false
+        switchTo(target)
+        return true
     }
 
     /** Czy w obecnej kolekcji są typy obiektów (bez nich nie da się nic dodać). */

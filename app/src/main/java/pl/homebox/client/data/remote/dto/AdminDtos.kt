@@ -90,6 +90,10 @@ data class InvitationDto(
 @Serializable
 data class InvitationCreateDto(val uses: Int, val expiresAt: String)
 
+/** Odpowiedź po dołączeniu do kolekcji kodem zaproszenia. */
+@Serializable
+data class InvitationAcceptedDto(val id: String, val name: String = "")
+
 /** Nowe zaproszenie – token (kod do dołączenia) widać tylko raz. */
 @Serializable
 data class InvitationCreatedDto(
@@ -176,3 +180,6 @@ data class ExportDto(
 
 @Serializable
 data class GroupCreateDto(val name: String)
+
+@Serializable
+data class NotifierTestDto(val url: String)

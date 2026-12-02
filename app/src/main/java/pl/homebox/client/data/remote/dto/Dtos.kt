@@ -39,6 +39,15 @@ data class LoginRequestDto(
 
 /** Odpowiedź z POST /users/login. Pole token zawiera już przedrostek "Bearer ". */
 @Serializable
+data class RegisterRequestDto(
+    val name: String,
+    val email: String,
+    val password: String,
+    /** Kod zaproszenia; pusty = nowe konto dostaje własną kolekcję. */
+    val token: String = "",
+)
+
+@Serializable
 data class TokenResponseDto(
     val token: String,
     val expiresAt: String? = null,

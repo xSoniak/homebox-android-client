@@ -38,11 +38,14 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 - **Archive** tab in Locations – browse archived objects and restore them (with undo); archive/restore from the ⋮ menu.
 - **Documents** – add PDF manuals, receipts and warranties from the phone, open and delete them.
 - **Background sync** – changes made offline are sent automatically when the network returns, even if the app is closed.
+- **Accounts and invitations** – create an account in the app (with an invitation code even when registration is
+  disabled on the server), invite people with a code, link or QR code, join another collection with a code.
 - **Collections** – switch between HomeBox collections (e.g. a second house), create new ones or delete them
   from the Locations tab (creating and deleting require your password).
 - **Server administration** (re-authentication with your password): profile, password, API keys,
   sessions, collection name and currency, members, invitations, notifiers (Shoutrrr), object types,
-  tags (colours, parent tags), CSV export, bill of materials, backups, data-repair actions.
+  tags (colours, parent tags), CSV export, bill of materials, backups (create, download, delete, restore from a file
+  into a new collection), data-repair actions.
 - **Languages:** English and Polish – *System* (default) / *Polski* / *English* in Settings.
 - **Floating “glass” navigation bar**, light/dark theme, Material You colours, phones and tablets,
   portrait and landscape.

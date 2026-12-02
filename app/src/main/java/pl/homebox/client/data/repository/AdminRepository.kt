@@ -1,5 +1,6 @@
 package pl.homebox.client.data.repository
 
+import pl.homebox.client.R
 import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
@@ -37,6 +38,7 @@ import pl.homebox.client.data.remote.dto.InvitationDto
 import pl.homebox.client.data.remote.dto.MemberDto
 import pl.homebox.client.data.remote.dto.NotifierDto
 import pl.homebox.client.data.remote.dto.NotifierSaveDto
+import pl.homebox.client.data.remote.dto.NotifierTestDto
 import pl.homebox.client.data.remote.dto.TagFullDto
 import pl.homebox.client.data.remote.dto.TagSaveDto
 import pl.homebox.client.data.remote.dto.UserSelfDto
@@ -44,6 +46,7 @@ import pl.homebox.client.data.remote.dto.UserUpdateDto
 import pl.homebox.client.data.remote.dto.WipeInventoryDto
 import pl.homebox.client.di.ApplicationScope
 import pl.homebox.client.util.polishOrderBy
+import pl.homebox.client.util.str
 import retrofit2.HttpException
 import retrofit2.Response
 import java.time.Instant
@@ -70,6 +73,10 @@ class AdminLock @Inject constructor(
     @Volatile private var backgroundSince = 0L
 
     init {
+        // Po wylogowaniu (każda zmiana konta przez nie przechodzi) odblokowanie przestaje obowiązywać.
+        scope.launch {
+            session.state.collect { state -> if (state is SessionState.LoggedOut) lock() }
+        }
         scope.launch(Dispatchers.Main) {
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
                 override fun onStop(owner: LifecycleOwner) {
@@ -142,7 +149,10 @@ class AdminRepository @Inject constructor(
     }
 
     suspend fun changePassword(current: String, new: String) = online {
-        api.changePassword(ChangePasswordDto(current, new)).orThrow()
+        val response = api.changePassword(ChangePasswordDto(current, new))
+        // Złe obecne hasło serwer zgłasza jako ogólny błąd 500.
+        if (response.code() == 500) throw AccountException(str(R.string.admin_password_wrong_current))
+        response.orThrow()
         session.onPasswordChanged(new)
     }
 
@@ -200,7 +210,7 @@ class AdminRepository @Inject constructor(
     }
 
     suspend fun deleteNotifier(id: String) = online { api.deleteNotifier(id).orThrow() }
-    suspend fun testNotifier(url: String) = online { api.testNotifier(url.trim()).orThrow() }
+    suspend fun testNotifier(url: String) = online { url.trim().let { api.testNotifier(it, NotifierTestDto(it)).orThrow() } }
 
     // ------------------------------------------------------------------ typy i tagi
 

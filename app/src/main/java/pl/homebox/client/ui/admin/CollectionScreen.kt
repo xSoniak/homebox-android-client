@@ -144,7 +144,10 @@ fun CollectionScreen(onBack: () -> Unit) {
                                 Text(m.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (d.members.size > 1) {
-                                IconButton(onClick = { removeMember = m }, enabled = !busy) { Icon(Icons.Outlined.Delete, str(R.string.admin_remove_member)) }
+                                // Serwer nie pozwala usunąć samego siebie („cannot remove yourself”).
+                                if (m.id != d.myId) {
+                                    IconButton(onClick = { removeMember = m }, enabled = !busy) { Icon(Icons.Outlined.Delete, str(R.string.admin_remove_member)) }
+                                }
                             }
                         }
                     }
