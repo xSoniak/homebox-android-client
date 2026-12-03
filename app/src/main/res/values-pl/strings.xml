@@ -64,7 +64,7 @@
     <string name="admin_invitations_sub">Kod zaproszenia pozwala innej osobie dołączyć do tej kolekcji – przy zakładaniu konta albo w aplikacji: Lokalizacje → nazwa kolekcji → Dołącz kodem (także na stronie HomeBox).</string>
     <string name="admin_invite_code">Kod zaproszenia</string>
     <string name="admin_invite_deleted">Usunięto zaproszenie</string>
-    <string name="admin_invite_note">Przekaż ten kod osobie, którą zapraszasz. Serwer nie pokaże go ponownie.</string>
+    <string name="admin_invite_note">Przekaż ten kod osobie, którą zapraszasz, albo pokaż jej kod QR – zeskanuje go skanerem w aplikacji i dołączy do kolekcji. Serwer nie pokaże kodu ponownie.</string>
     <string name="admin_invite_uses">Ile osób może go użyć</string>
     <string name="admin_is_location">To jest lokalizacja</string>
     <string name="admin_is_location_hint">np. pokój, piwnica, garaż</string>

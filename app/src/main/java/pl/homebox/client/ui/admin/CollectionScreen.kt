@@ -58,7 +58,9 @@ import pl.homebox.client.data.remote.dto.GroupStatisticsDto
 import pl.homebox.client.data.remote.dto.InvitationCreatedDto
 import pl.homebox.client.data.remote.dto.InvitationDto
 import pl.homebox.client.data.remote.dto.MemberDto
+import pl.homebox.client.data.repository.AccountRepository
 import pl.homebox.client.data.repository.AdminLock
+import pl.homebox.client.domain.model.InviteCode
 import pl.homebox.client.data.repository.AdminRepository
 import pl.homebox.client.domain.model.normalizedForSearch
 import javax.inject.Inject
@@ -75,6 +77,7 @@ data class CollectionData(
 @HiltViewModel
 class CollectionViewModel @Inject constructor(
     private val repo: AdminRepository,
+    private val account: AccountRepository,
     lock: AdminLock,
 ) : AdminViewModel(lock) {
     private val _data = MutableStateFlow<CollectionData?>(null)
@@ -101,6 +104,9 @@ class CollectionViewModel @Inject constructor(
     fun saveGroup(name: String, currency: String) = action(str(R.string.admin_collection_saved)) { repo.updateGroup(name, currency) }
     fun removeMember(id: String) = action(str(R.string.admin_member_removed)) { repo.removeMember(id) }
     fun createInvitation(uses: Int, days: Int) = action(null) { _invitation.value = repo.createInvitation(uses, days) }
+    /** Link zaproszenia (do kodu QR, który inna osoba zeskanuje skanerem w aplikacji). */
+    fun invitationLink(token: String): String? = account.inviteBaseUrl()?.let { InviteCode.link(it, token) }
+
     fun invitationShown() {
         _invitation.value = null
     }
@@ -229,6 +235,7 @@ fun CollectionScreen(onBack: () -> Unit) {
                 secret = inv.token,
                 note = str(R.string.admin_invite_note),
                 onDismiss = vm::invitationShown,
+                qrLink = remember(inv.token) { vm.invitationLink(inv.token) },
             )
         }
     }

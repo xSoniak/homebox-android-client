@@ -65,7 +65,7 @@
     <string name="admin_invitations_sub">An invitation code lets another person join this collection – when creating an account, or in the app: Locations → collection name → Join with code (also on the HomeBox website).</string>
     <string name="admin_invite_code">Invitation code</string>
     <string name="admin_invite_deleted">Invitation deleted</string>
-    <string name="admin_invite_note">Give this code to the person you are inviting. The server will not show it again.</string>
+    <string name="admin_invite_note">Give this code to the person you are inviting, or show them the QR code – they can scan it with the scanner in the app to join the collection. The server will not show the code again.</string>
     <string name="admin_invite_uses">How many people can use it</string>
     <string name="admin_is_location">This is a location</string>
     <string name="admin_is_location_hint">e.g. room, basement, garage</string>

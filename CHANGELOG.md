@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+- Administration → Collection → “New invitation” now also shows the invitation link and its QR code (like the
+  invitation from Locations), so another person can scan it with the app's scanner and join the collection.
+
 ## 0.6.0
 - **Create an account** from the login screen (“No account? Create one”): name, e-mail, password and an optional
   invitation code or link. The app checks whether the server allows registration – if not, the code is required.

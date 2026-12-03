@@ -65,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import pl.homebox.client.ui.components.QrImage
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -423,7 +424,14 @@ fun ConfirmDialog(
 
 /** Jednorazowo widoczny sekret (klucz API, kod zaproszenia) z kopiowaniem i udostępnianiem. */
 @Composable
-fun SecretDialog(title: String, secret: String, note: String, onDismiss: () -> Unit) {
+fun SecretDialog(
+    title: String,
+    secret: String,
+    note: String,
+    onDismiss: () -> Unit,
+    /** Link pokazany jako kod QR pod sekretem i dołączany do udostępnianego tekstu. */
+    qrLink: String? = null,
+) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     AlertDialog(
@@ -442,6 +450,15 @@ fun SecretDialog(title: String, secret: String, note: String, onDismiss: () -> U
                         )
                     }
                 }
+                qrLink?.let { link ->
+                    QrImage(
+                        link,
+                        contentDescription = str(R.string.invite_qr),
+                        size = 180.dp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    )
+                    Text(link, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         copyToClipboard(context, title, secret)
@@ -451,7 +468,7 @@ fun SecretDialog(title: String, secret: String, note: String, onDismiss: () -> U
                         Spacer(Modifier.width(6.dp))
                         Text(if (copied) str(R.string.admin_copied) else str(R.string.admin_copy))
                     }
-                    OutlinedButton(onClick = { shareText(context, secret) }) {
+                    OutlinedButton(onClick = { shareText(context, if (qrLink == null) secret else "$secret\n$qrLink") }) {
                         Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(str(R.string.admin_share))
