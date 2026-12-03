@@ -40,3 +40,10 @@ data object AdminRoute
 /** Jedna sekcja administracji – nazwa z [pl.homebox.client.ui.admin.AdminSection]. */
 @Serializable
 data class AdminSectionRoute(val section: String)
+
+/**
+ * Konserwacja: dziennik jednego obiektu ([entityId] != null) albo
+ * zaplanowane terminy w całej kolekcji ([entityId] == null).
+ */
+@Serializable
+data class MaintenanceRoute(val entityId: String? = null, val name: String? = null)

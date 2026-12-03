@@ -18,7 +18,9 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): OfflineDatabase =
         Room.databaseBuilder(context, OfflineDatabase::class.java, "offline.db")
-            // To kopia danych z serwera – przy zmianie budowy bazy można ją pobrać od nowa.
+            .addMigrations(OfflineDatabase.MIGRATION_1_2)
+            // Ostatnia deska ratunku przy nieznanej wersji bazy (np. po cofnięciu aplikacji):
+            // to kopia danych z serwera, więc można ją pobrać od nowa.
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 }

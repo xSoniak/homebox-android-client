@@ -19,15 +19,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import pl.homebox.client.data.local.SettingsRepository
 import pl.homebox.client.data.remote.ServerUrls
 import pl.homebox.client.data.repository.AttachmentRepository
 import pl.homebox.client.data.repository.EntityRepository
 import pl.homebox.client.data.repository.SessionManager
 import pl.homebox.client.data.repository.SessionState
 import pl.homebox.client.di.ApplicationScope
+import pl.homebox.client.domain.model.TagChange
 import pl.homebox.client.util.toUserMessage
 import retrofit2.HttpException
 import java.io.File
@@ -57,6 +60,7 @@ class SyncManager @Inject constructor(
     private val network: NetworkStatus,
     private val session: SessionManager,
     private val imageLoader: ImageLoader,
+    private val settings: SettingsRepository,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
     private val syncMutex = Mutex()
@@ -75,20 +79,34 @@ class SyncManager @Inject constructor(
     private var prefetchJob: Job? = null
 
     init {
-        // Serwer znów odpowiada → wyślij kolejkę i odśwież kopię.
+        // Użytkownik wyłączył wysyłanie w tle – odwołaj zaplanowane zadanie; włączył – zaplanuj zaległe.
+        scope.launch {
+            settings.backgroundSync.drop(1).collect { enabled ->
+                if (!enabled) BackgroundSync.cancel(context) else if (store.hasPending()) BackgroundSync.schedule(context)
+            }
+        }
+        // Serwer znów odpowiada → wyślij kolejkę i odśwież kopię (gdy wolno działać w tle,
+        // albo aplikacja jest na ekranie).
         scope.launch {
             network.online.drop(1).distinctUntilChanged().filter { it }.collect {
+                if (!mayWorkNow()) return@collect
                 syncNow()
                 entities.refreshSnapshot(minIntervalMs = 0)
                 entities.notifyExternalChange()
+            }
+        }
+        // Powrót do aplikacji – wyślij to, co czekało (np. gdy wysyłanie w tle jest wyłączone).
+        scope.launch {
+            network.isForeground.drop(1).filter { it }.collect {
+                if (store.hasPending()) syncNow()
             }
         }
         // Nowa zmiana w kolejce: sieć jest → wyślij od razu; w każdym razie zaplanuj wysłanie
         // w tle, gdyby aplikacja została zamknięta, zanim wróci zasięg.
         scope.launch {
             store.queueChanged.collect {
-                BackgroundSync.schedule(context)
-                if (network.isOnline) syncNow()
+                scheduleBackground()
+                if (network.isOnline && mayWorkNow()) syncNow()
             }
         }
         // Świeża lista encji → dociągnij w tle brakujące szczegóły.
@@ -98,10 +116,18 @@ class SyncManager @Inject constructor(
         // Start aplikacji (zalogowany i z siecią) – zaległa kolejka + aktualna kopia.
         scope.launch {
             if (session.state.value !is SessionState.LoggedIn) return@launch
-            if (store.hasPending()) BackgroundSync.schedule(context)
+            if (store.hasPending()) scheduleBackground()
             syncNow()
             entities.refreshSnapshot(minIntervalMs = 0)
         }
+    }
+
+    /** Aplikacja jest na ekranie albo użytkownik pozwolił na pracę w tle. */
+    private suspend fun mayWorkNow(): Boolean = network.isForeground.value || settings.backgroundSync.first()
+
+    /** Planuje wysłanie kolejki przy zamkniętej aplikacji – tylko, gdy użytkownik na to pozwala. */
+    private suspend fun scheduleBackground() {
+        if (settings.backgroundSync.first()) BackgroundSync.schedule(context)
     }
 
     /** Wysyła kolejkę. retryFailed = spróbuj też zmian, które wcześniej odrzucił serwer. */
@@ -183,6 +209,9 @@ class SyncManager @Inject constructor(
                 }
             }
             is OfflineOp.Archive -> entities.remoteSetArchived(op.id, op.archived)
+            is OfflineOp.Tags -> eachWithProgress(opId, op.ids, { op.copy(ids = it) }) { entities.remoteChangeTags(it, TagChange(op.add, op.remove)) }
+            is OfflineOp.QuantityMany -> eachWithProgress(opId, op.ids, { op.copy(ids = it) }) { entities.remoteSetQuantity(it, op.quantity) }
+            is OfflineOp.ArchiveMany -> eachWithProgress(opId, op.ids, { op.copy(ids = it) }) { entities.remoteSetArchived(it, op.archived) }
             is OfflineOp.Photos -> {
                 var remaining = op.photos
                 var primary = op.firstIsPrimary
@@ -195,6 +224,28 @@ class SyncManager @Inject constructor(
                     runCatching { File(photo.path).delete() }
                 }
             }
+        }
+    }
+
+    /**
+     * Zmiana wielu obiektów: po każdym obiekcie zapisuje postęp (przerwanie nie powtarza pracy).
+     * Obiekt usunięty w międzyczasie na serwerze (404) jest pomijany.
+     */
+    private suspend fun eachWithProgress(
+        opId: Long,
+        ids: List<String>,
+        withIds: (List<String>) -> OfflineOp,
+        action: suspend (String) -> Unit,
+    ) {
+        var remaining = ids
+        for (id in ids) {
+            try {
+                action(id)
+            } catch (e: HttpException) {
+                if (e.code() != 404) throw e
+            }
+            remaining = remaining - id
+            store.updateOp(opId, withIds(remaining))
         }
     }
 

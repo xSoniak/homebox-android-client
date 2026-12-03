@@ -30,7 +30,7 @@ import javax.inject.Singleton
 sealed interface SessionState {
     data object Loading : SessionState
     data class LoggedOut(val message: String? = null) : SessionState
-    data class LoggedIn(val username: String) : SessionState
+    data class LoggedIn(val username: String, val apiKey: Boolean = false) : SessionState
 }
 
 /**
@@ -64,7 +64,7 @@ class SessionManager @Inject constructor(
         scope.launch {
             val stored = store.loadSession()
             session = stored
-            _state.value = if (stored != null) SessionState.LoggedIn(stored.username) else SessionState.LoggedOut()
+            _state.value = if (stored != null) SessionState.LoggedIn(stored.username, stored.apiKey) else SessionState.LoggedOut()
             if (stored != null) refreshIfNeeded()
         }
     }
@@ -81,6 +81,25 @@ class SessionManager @Inject constructor(
         if (rememberPassword) store.savePassword(password) else store.clearPassword()
         settings.setRememberPassword(rememberPassword)
         settings.setLastUsername(user)
+        settings.setLastLoginApiKey(false)
+    }
+
+    /**
+     * Logowanie kluczem API (utworzonym na stronie HomeBoxa albo w Administracji → Konto).
+     * Klucz sprawdzamy zapytaniem o konto; 401 = zły lub wygasły klucz (HttpException).
+     */
+    suspend fun loginWithApiKey(rawKey: String) {
+        val key = normalizeApiKey(rawKey)
+        val user = api.get().selfWith("Bearer $key").item.email.trim()
+        val previous = settings.lastUsername.first()
+        if (previous != null && !previous.equals(user, ignoreCase = true)) forgetAccountData()
+        val newSession = StoredSession(token = "Bearer $key", expiresAt = null, attachmentToken = null, username = user, apiKey = true)
+        store.clearPassword()
+        store.saveSession(newSession)
+        session = newSession
+        settings.setLastUsername(user)
+        settings.setLastLoginApiKey(true)
+        _state.value = SessionState.LoggedIn(user, apiKey = true)
     }
 
     /**
@@ -90,6 +109,7 @@ class SessionManager @Inject constructor(
      */
     suspend fun refreshIfNeeded() = refreshMutex.withLock {
         val current = session ?: return@withLock
+        if (current.apiKey) return@withLock
         val expiresAt = current.expiresAt ?: return@withLock
         if (Duration.between(Instant.now(), expiresAt) > REFRESH_THRESHOLD) return@withLock
         runCatching {
@@ -112,8 +132,15 @@ class SessionManager @Inject constructor(
      */
     fun reauthenticateBlocking(failedToken: String?): String? = synchronized(reauthLock) {
         val current = session?.token
+        // Brak sesji (np. sprawdzanie klucza API na ekranie logowania) – nie ma czego odnawiać.
+        if (current == null) return null
         // Inny wątek właśnie odnowił token – użyj go.
-        if (current != null && current != failedToken) return current
+        if (current != failedToken) return current
+        // Klucza API nie da się odnowić – wygasł albo został usunięty.
+        if (session?.apiKey == true) {
+            expire(str(R.string.error_api_key_expired))
+            return null
+        }
 
         val (creds, remember) = runBlocking { store.loadCredentials() to settings.rememberPassword.first() }
         if (creds == null || !remember) {
@@ -146,7 +173,19 @@ class SessionManager @Inject constructor(
      * brak połączenia rzuca wyjątek.
      */
     suspend fun verifyPassword(password: String): Boolean {
-        val user = session?.username ?: return false
+        val current = session ?: return false
+        val user = current.username
+        if (current.apiKey) {
+            // Sesja z kluczem: wystarczy ten sam klucz (konta bez hasła, np. SSO) albo hasło konta.
+            // Hasło sprawdzamy logowaniem, ale nie podmieniamy klucza na token sesji.
+            if (password.isNotBlank() && "Bearer ${normalizeApiKey(password)}" == current.token) return true
+            return try {
+                api.get().login(LoginRequestDto(user, password, stayLoggedIn = false))
+                true
+            } catch (e: retrofit2.HttpException) {
+                if (e.code() == 401 || e.code() == 403) false else throw e
+            }
+        }
         return try {
             val response = api.get().login(LoginRequestDto(user, password, stayLoggedIn = true))
             saveLoggedIn(response, user)
@@ -163,7 +202,7 @@ class SessionManager @Inject constructor(
         store.saveSession(updated)
         session = updated
         settings.setLastUsername(newEmail)
-        _state.value = SessionState.LoggedIn(newEmail)
+        _state.value = SessionState.LoggedIn(newEmail, updated.apiKey)
     }
 
     /** Zmieniono hasło – zapamiętane hasło (do automatycznego logowania) też trzeba podmienić. */
@@ -176,6 +215,8 @@ class SessionManager @Inject constructor(
      * Z zapamiętanym hasłem logujemy się od razu ponownie, bez niego – ekran logowania.
      */
     suspend fun afterLogoutEverywhere() {
+        // Klucze API nie są sesjami – serwer ich nie unieważnia, więc zostajemy zalogowani.
+        if (session?.apiKey == true) return
         val creds = store.loadCredentials()
         if (creds != null && settings.rememberPassword.first()) {
             runCatching {
@@ -197,7 +238,8 @@ class SessionManager @Inject constructor(
     }
 
     suspend fun logout() {
-        withTimeoutOrNull(3_000) { runCatching { api.get().logout() } }
+        // Klucza API nie da się „wylogować” (serwer zwraca 400) – usuwa się go na stronie lub w Administracji.
+        if (session?.apiKey != true) withTimeoutOrNull(3_000) { runCatching { api.get().logout() } }
         store.clearAll()
         settings.setActiveCollection(null)
         // Kopia danych i niewysłane zmiany należą do tego konta – usuwamy je z telefonu.
@@ -218,10 +260,10 @@ class SessionManager @Inject constructor(
         runCatching { offlineStore.get().clearAll() }
     }
 
-    private fun expire() {
+    private fun expire(message: String = str(R.string.error_session_expired)) {
         session = null
         runBlocking { store.clearAll() }
-        _state.value = SessionState.LoggedOut(str(R.string.error_session_expired))
+        _state.value = SessionState.LoggedOut(message)
     }
 
     private suspend fun saveLoggedIn(response: TokenResponseDto, username: String) {
@@ -237,7 +279,11 @@ class SessionManager @Inject constructor(
         _state.value = SessionState.LoggedIn(username)
     }
 
-    private companion object {
-        val REFRESH_THRESHOLD: Duration = Duration.ofDays(5)
+    companion object {
+        /** Klucz wklejony z „Bearer ” na początku albo ze spacjami – zostawiamy sam klucz. */
+        fun normalizeApiKey(raw: String): String =
+            raw.trim().removePrefix("Bearer ").removePrefix("bearer ").trim()
+
+        private val REFRESH_THRESHOLD: Duration = Duration.ofDays(5)
     }
 }

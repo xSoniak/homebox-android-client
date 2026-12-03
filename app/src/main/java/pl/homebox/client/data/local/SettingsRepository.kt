@@ -42,12 +42,16 @@ class SettingsRepository @Inject constructor(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val REMEMBER_PASSWORD = booleanPreferencesKey("remember_password")
         val LAST_USERNAME = stringPreferencesKey("last_username")
+        val LAST_LOGIN_API_KEY = booleanPreferencesKey("last_login_api_key")
         val COMPRESS_PHOTOS = booleanPreferencesKey("compress_photos")
         val ACTIVE_COLLECTION = stringPreferencesKey("active_collection")
         val LABEL_FORMAT = stringPreferencesKey("label_format")
         val LABEL_FRAMES = booleanPreferencesKey("label_frames")
         val LABEL_FULL_URL = booleanPreferencesKey("label_full_url")
         val LABEL_SIZE = stringPreferencesKey("label_size")
+        val BACKGROUND_SYNC = booleanPreferencesKey("background_sync")
+        val SHOW_VALUE_SUMMARY = booleanPreferencesKey("show_value_summary")
+        val SHOW_MAINTENANCE = booleanPreferencesKey("show_maintenance")
     }
 
     private val prefs: Flow<Preferences> = dataStore.data.catch { e ->
@@ -77,6 +81,30 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.COMPRESS_PHOTOS] = enabled }
     }
 
+    /**
+     * Wysyłanie kolejki offline także przy zamkniętej aplikacji (zadanie WorkManagera).
+     * Wyłączone = zmiany wysyłają się tylko, gdy aplikacja jest otwarta.
+     */
+    val backgroundSync: Flow<Boolean> = prefs.map { it[Keys.BACKGROUND_SYNC] ?: true }.distinctUntilChanged()
+
+    suspend fun setBackgroundSync(enabled: Boolean) {
+        dataStore.edit { it[Keys.BACKGROUND_SYNC] = enabled }
+    }
+
+    /** Karta z wartością inwentarza nad listą przedmiotów (domyślnie wyłączona). */
+    val showValueSummary: Flow<Boolean> = prefs.map { it[Keys.SHOW_VALUE_SUMMARY] ?: false }.distinctUntilChanged()
+
+    suspend fun setShowValueSummary(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_VALUE_SUMMARY] = enabled }
+    }
+
+    /** Konserwacja: dziennik w szczegółach przedmiotu i przypomnienie o terminach na liście. */
+    val showMaintenance: Flow<Boolean> = prefs.map { it[Keys.SHOW_MAINTENANCE] ?: true }.distinctUntilChanged()
+
+    suspend fun setShowMaintenance(enabled: Boolean) {
+        dataStore.edit { it[Keys.SHOW_MAINTENANCE] = enabled }
+    }
+
     /** Wybrana kolekcja (np. inny dom); null = kolekcja domyślna konta. */
     val activeCollection: Flow<String?> = prefs.map { it[Keys.ACTIVE_COLLECTION] }.distinctUntilChanged()
 
@@ -87,6 +115,13 @@ class SettingsRepository @Inject constructor(
     }
 
     val lastUsername: Flow<String?> = prefs.map { it[Keys.LAST_USERNAME] }.distinctUntilChanged()
+
+    /** Ostatnio użyty sposób logowania – ekran logowania otwiera się na nim. */
+    val lastLoginApiKey: Flow<Boolean> = prefs.map { it[Keys.LAST_LOGIN_API_KEY] ?: false }.distinctUntilChanged()
+
+    suspend fun setLastLoginApiKey(value: Boolean) {
+        dataStore.edit { it[Keys.LAST_LOGIN_API_KEY] = value }
+    }
 
     suspend fun currentServerConfig(): ServerConfig = serverConfig.first()
 

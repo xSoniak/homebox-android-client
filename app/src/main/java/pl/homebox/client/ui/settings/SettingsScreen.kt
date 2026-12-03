@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.NetworkCheck
@@ -76,13 +77,21 @@ import pl.homebox.client.util.formatDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onOpenAdmin: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onOpenAdmin: () -> Unit,
+    onOpenMaintenance: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val server by viewModel.server.collectAsStateWithLifecycle()
     val localNetwork = rememberLocalNetworkRequester()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val rememberPassword by viewModel.rememberPassword.collectAsStateWithLifecycle()
     val compressPhotos by viewModel.compressPhotos.collectAsStateWithLifecycle()
+    val backgroundSync by viewModel.backgroundSync.collectAsStateWithLifecycle()
+    val showValueSummary by viewModel.showValueSummary.collectAsStateWithLifecycle()
+    val showMaintenance by viewModel.showMaintenance.collectAsStateWithLifecycle()
     val username by viewModel.username.collectAsStateWithLifecycle()
+    val apiKeySession by viewModel.apiKeySession.collectAsStateWithLifecycle()
     val active by viewModel.activeServer.collectAsStateWithLifecycle()
     val serverVersion by viewModel.serverVersion.collectAsStateWithLifecycle()
     val language by viewModel.language.collectAsStateWithLifecycle()
@@ -196,6 +205,28 @@ fun SettingsScreen(onOpenAdmin: () -> Unit, viewModel: SettingsViewModel = hiltV
                     }
                 }
 
+                SettingsSection(str(R.string.settings_features)) {
+                    SwitchRow(
+                        title = str(R.string.settings_value_summary),
+                        subtitle = str(R.string.settings_value_summary_hint),
+                        checked = showValueSummary,
+                        onCheckedChange = viewModel::setShowValueSummary,
+                    )
+                    SwitchRow(
+                        title = str(R.string.settings_maintenance),
+                        subtitle = str(R.string.settings_maintenance_hint),
+                        checked = showMaintenance,
+                        onCheckedChange = viewModel::setShowMaintenance,
+                    )
+                    if (showMaintenance) {
+                        OutlinedButton(onClick = onOpenMaintenance, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Outlined.Build, null)
+                            Spacer(Modifier.size(6.dp))
+                            Text(str(R.string.settings_maintenance_open))
+                        }
+                    }
+                }
+
                 SettingsSection(str(R.string.edit_photos)) {
                     SwitchRow(
                         title = str(R.string.settings_compress),
@@ -210,6 +241,12 @@ fun SettingsScreen(onOpenAdmin: () -> Unit, viewModel: SettingsViewModel = hiltV
                         str(R.string.settings_offline_intro),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SwitchRow(
+                        title = str(R.string.settings_background_sync),
+                        subtitle = str(if (backgroundSync) R.string.settings_background_sync_on else R.string.settings_background_sync_off),
+                        checked = backgroundSync,
+                        onCheckedChange = viewModel::setBackgroundSync,
                     )
                     offlineStats?.let { st ->
                         Text(
@@ -259,12 +296,20 @@ fun SettingsScreen(onOpenAdmin: () -> Unit, viewModel: SettingsViewModel = hiltV
 
                 SettingsSection(str(R.string.login_account)) {
                     username?.let { Text(str(R.string.settings_signed_in_as, it), style = MaterialTheme.typography.bodyMedium) }
-                    SwitchRow(
-                        title = str(R.string.remember_password),
-                        subtitle = str(R.string.settings_remember_hint),
-                        checked = rememberPassword,
-                        onCheckedChange = viewModel::setRememberPassword,
-                    )
+                    if (apiKeySession) {
+                        Text(
+                            str(R.string.settings_api_key_session),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        SwitchRow(
+                            title = str(R.string.remember_password),
+                            subtitle = str(R.string.settings_remember_hint),
+                            checked = rememberPassword,
+                            onCheckedChange = viewModel::setRememberPassword,
+                        )
+                    }
                     OutlinedButton(onClick = { confirmLogout = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.AutoMirrored.Outlined.Logout, null)
                         Spacer(Modifier.size(6.dp))

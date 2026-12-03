@@ -58,6 +58,8 @@ class NetworkStatus @Inject constructor(
     val isOnline: Boolean get() = _online.value
 
     private val foreground = MutableStateFlow(false)
+    /** Aplikacja jest na ekranie (któraś aktywność widoczna). */
+    val isForeground: StateFlow<Boolean> = foreground.asStateFlow()
     private val probeMutex = Mutex()
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 

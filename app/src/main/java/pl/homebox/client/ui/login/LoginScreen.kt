@@ -7,6 +7,10 @@ import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -77,6 +81,8 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     val passwordState = rememberTextFieldState()
     val repeatState = rememberTextFieldState()
+    val apiKeyState = rememberTextFieldState()
+    val keyMode = state.useApiKey && !state.registering
 
     // Pole hasła trzyma własny stan; przekazujemy zmiany do ViewModelu
     // i czyścimy pole, gdy ViewModel wyczyści hasło (np. po wylogowaniu).
@@ -85,6 +91,12 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
     }
     LaunchedEffect(state.password) {
         if (state.password.isEmpty() && passwordState.text.isNotEmpty()) passwordState.clearText()
+    }
+    LaunchedEffect(apiKeyState) {
+        snapshotFlow { apiKeyState.text.toString() }.collect(viewModel::onApiKeyChange)
+    }
+    LaunchedEffect(state.apiKey) {
+        if (state.apiKey.isEmpty() && apiKeyState.text.isNotEmpty()) apiKeyState.clearText()
     }
     LaunchedEffect(repeatState) {
         snapshotFlow { repeatState.text.toString() }.collect(viewModel::onRepeatPasswordChange)
@@ -180,108 +192,148 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                if (state.registering) {
-                    OutlinedTextField(
-                        value = state.name,
-                        onValueChange = viewModel::onNameChange,
-                        label = { Text(str(R.string.register_name)) },
-                        leadingIcon = { Icon(Icons.Outlined.Person, null) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                if (!state.registering) {
+                    // Sposób logowania – osobna opcja, nie ukryta pod formularzem.
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = !state.useApiKey,
+                            onClick = { viewModel.setUseApiKey(false) },
+                            shape = SegmentedButtonDefaults.itemShape(0, 2),
+                            icon = { SegmentedButtonDefaults.Icon(!state.useApiKey) { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)) } },
+                        ) { Text(str(R.string.login_method_password)) }
+                        SegmentedButton(
+                            selected = state.useApiKey,
+                            onClick = { viewModel.setUseApiKey(true) },
+                            shape = SegmentedButtonDefaults.itemShape(1, 2),
+                            icon = { SegmentedButtonDefaults.Icon(state.useApiKey) { Icon(Icons.Outlined.Key, null, Modifier.size(18.dp)) } },
+                        ) { Text(str(R.string.login_method_api_key)) }
+                    }
                 }
-                OutlinedTextField(
-                    value = state.username,
-                    onValueChange = viewModel::onUsernameChange,
-                    label = { Text(str(R.string.common_email)) },
-                    leadingIcon = { Icon(Icons.Outlined.Email, null) },
-                    singleLine = true,
-                    isError = state.registering && state.username.isNotBlank() && !state.emailValid,
-                    supportingText = if (state.registering && state.username.isNotBlank() && !state.emailValid) {
-                        { Text(str(R.string.account_error_email_invalid)) }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedSecureTextField(
-                    state = passwordState,
-                    label = { Text(str(R.string.common_password)) },
-                    leadingIcon = { Icon(Icons.Outlined.Lock, null) },
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (passwordVisible) str(R.string.common_hide_password) else str(R.string.common_show_password),
-                            )
-                        }
-                    },
-                    textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-                    isError = state.registering && state.passwordTooShort,
-                    supportingText = if (state.registering) {
-                        { Text(str(R.string.register_password_hint, LoginUiState.MIN_PASSWORD)) }
-                    } else null,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = if (state.registering) ImeAction.Next else ImeAction.Done,
-                    ),
-                    onKeyboardAction = { if (!state.registering) submit() else focus.moveFocus(FocusDirection.Down) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (state.registering) {
+                if (keyMode) {
                     OutlinedSecureTextField(
-                        state = repeatState,
-                        label = { Text(str(R.string.register_repeat_password)) },
-                        leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                        state = apiKeyState,
+                        label = { Text(str(R.string.login_api_key)) },
+                        placeholder = { Text("hb_…") },
+                        leadingIcon = { Icon(Icons.Outlined.Key, null) },
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (passwordVisible) str(R.string.common_hide_password) else str(R.string.common_show_password),
+                                )
+                            }
+                        },
                         textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-                        isError = state.passwordsDiffer,
-                        supportingText = if (state.passwordsDiffer) {
-                            { Text(str(R.string.admin_passwords_differ)) }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                        supportingText = { Text(str(R.string.login_api_key_hint)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        onKeyboardAction = { submit() },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = state.inviteCode,
-                        onValueChange = viewModel::onInviteCodeChange,
-                        label = {
-                            Text(str(if (state.inviteRequired) R.string.register_invite_required else R.string.register_invite_optional))
-                        },
-                        leadingIcon = { Icon(Icons.Outlined.ConfirmationNumber, null) },
-                        singleLine = true,
-                        supportingText = {
-                            Text(
-                                str(
-                                    when (state.serverAllowsRegistration) {
-                                        false -> R.string.register_invite_hint_required
-                                        else -> R.string.register_invite_hint_optional
-                                    },
-                                ),
-                            )
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { submit() }),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                // Cały wiersz (z opisem) zaznacza/odznacza opcję.
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.toggleable(
-                        value = state.rememberPassword,
-                        role = Role.Checkbox,
-                        onValueChange = viewModel::onRememberChange,
-                    ),
-                ) {
-                    Checkbox(checked = state.rememberPassword, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                    Column {
-                        Text(str(R.string.remember_password), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            str(R.string.login_remember_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                } else {
+                    if (state.registering) {
+                        OutlinedTextField(
+                            value = state.name,
+                            onValueChange = viewModel::onNameChange,
+                            label = { Text(str(R.string.register_name)) },
+                            leadingIcon = { Icon(Icons.Outlined.Person, null) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    OutlinedTextField(
+                        value = state.username,
+                        onValueChange = viewModel::onUsernameChange,
+                        label = { Text(str(R.string.common_email)) },
+                        leadingIcon = { Icon(Icons.Outlined.Email, null) },
+                        singleLine = true,
+                        isError = state.registering && state.username.isNotBlank() && !state.emailValid,
+                        supportingText = if (state.registering && state.username.isNotBlank() && !state.emailValid) {
+                            { Text(str(R.string.account_error_email_invalid)) }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedSecureTextField(
+                        state = passwordState,
+                        label = { Text(str(R.string.common_password)) },
+                        leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (passwordVisible) str(R.string.common_hide_password) else str(R.string.common_show_password),
+                                )
+                            }
+                        },
+                        textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+                        isError = state.registering && state.passwordTooShort,
+                        supportingText = if (state.registering) {
+                            { Text(str(R.string.register_password_hint, LoginUiState.MIN_PASSWORD)) }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = if (state.registering) ImeAction.Next else ImeAction.Done,
+                        ),
+                        onKeyboardAction = { if (!state.registering) submit() else focus.moveFocus(FocusDirection.Down) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (state.registering) {
+                        OutlinedSecureTextField(
+                            state = repeatState,
+                            label = { Text(str(R.string.register_repeat_password)) },
+                            leadingIcon = { Icon(Icons.Outlined.Lock, null) },
+                            textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+                            isError = state.passwordsDiffer,
+                            supportingText = if (state.passwordsDiffer) {
+                                { Text(str(R.string.admin_passwords_differ)) }
+                            } else null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = state.inviteCode,
+                            onValueChange = viewModel::onInviteCodeChange,
+                            label = {
+                                Text(str(if (state.inviteRequired) R.string.register_invite_required else R.string.register_invite_optional))
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.ConfirmationNumber, null) },
+                            singleLine = true,
+                            supportingText = {
+                                Text(
+                                    str(
+                                        when (state.serverAllowsRegistration) {
+                                            false -> R.string.register_invite_hint_required
+                                            else -> R.string.register_invite_hint_optional
+                                        },
+                                    ),
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { submit() }),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    // Cały wiersz (z opisem) zaznacza/odznacza opcję.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.toggleable(
+                            value = state.rememberPassword,
+                            role = Role.Checkbox,
+                            onValueChange = viewModel::onRememberChange,
+                        ),
+                    ) {
+                        Checkbox(checked = state.rememberPassword, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                        Column {
+                            Text(str(R.string.remember_password), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                str(R.string.login_remember_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
                 }
 
                 state.error?.let {

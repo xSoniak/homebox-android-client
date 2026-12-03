@@ -90,12 +90,32 @@ class SettingsViewModel @Inject constructor(
 
     fun setCompressPhotos(enabled: Boolean) = viewModelScope.launch { settings.setCompressPhotos(enabled) }
 
+    val backgroundSync: StateFlow<Boolean> =
+        settings.backgroundSync.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setBackgroundSync(enabled: Boolean) = viewModelScope.launch { settings.setBackgroundSync(enabled) }
+
+    val showValueSummary: StateFlow<Boolean> =
+        settings.showValueSummary.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setShowValueSummary(enabled: Boolean) = viewModelScope.launch { settings.setShowValueSummary(enabled) }
+
+    val showMaintenance: StateFlow<Boolean> =
+        settings.showMaintenance.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setShowMaintenance(enabled: Boolean) = viewModelScope.launch { settings.setShowMaintenance(enabled) }
+
     val rememberPassword: StateFlow<Boolean> =
         settings.rememberPassword.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     val username: StateFlow<String?> = combine(sessionManager.state, settings.lastUsername) { s, last ->
         (s as? SessionState.LoggedIn)?.username ?: last
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Zalogowano kluczem API – nie ma hasła do zapamiętania. */
+    val apiKeySession: StateFlow<Boolean> = sessionManager.state
+        .map { (it as? SessionState.LoggedIn)?.apiKey == true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val activeServer: StateFlow<ActiveServerInfo?> = combine(serverRepository.activeSlot, serverRepository.serverConfig) { slot, _ ->
         ActiveServerInfo(slot, serverRepository.activeUrl(slot))

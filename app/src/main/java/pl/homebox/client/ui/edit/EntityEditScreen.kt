@@ -556,7 +556,7 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
 /** Pole daty: kliknięcie otwiera kalendarz, X czyści. Wartość "RRRR-MM-DD" albo "". */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateField(label: String, value: String, onChange: (String) -> Unit) {
+internal fun DateField(label: String, value: String, onChange: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val display = runCatching { LocalDate.parse(value) }.getOrNull()?.let {
         "%02d.%02d.%d".format(it.dayOfMonth, it.monthValue, it.year)

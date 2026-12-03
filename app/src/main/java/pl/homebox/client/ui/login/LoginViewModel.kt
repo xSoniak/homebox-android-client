@@ -47,6 +47,9 @@ data class LoginUiState(
     val inviteCode: String = "",
     /** Czy serwer pozwala zakładać konta bez zaproszenia; null – jeszcze nie sprawdzono. */
     val serverAllowsRegistration: Boolean? = null,
+    /** Logowanie kluczem API zamiast e-maila i hasła. */
+    val useApiKey: Boolean = false,
+    val apiKey: String = "",
 ) {
     val emailValid: Boolean get() = EMAIL.matches(username.trim())
     val passwordTooShort: Boolean get() = password.isNotEmpty() && password.length < MIN_PASSWORD
@@ -63,7 +66,8 @@ data class LoginUiState(
             ServerUrls.normalize(raw)?.let(ServerUrls::isInsecurePublic) == true
         }
     val canSubmit: Boolean
-        get() = !isLoading && primaryUrl.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
+        get() = !isLoading && primaryUrl.isNotBlank() &&
+            if (useApiKey) apiKey.isNotBlank() else username.isNotBlank() && password.isNotEmpty()
 
     companion object {
         /** Minimum serwera HomeBox. */
@@ -93,6 +97,7 @@ class LoginViewModel @Inject constructor(
                     secondaryUrl = config.secondaryUrl.orEmpty(),
                     username = settings.lastUsername.first().orEmpty(),
                     rememberPassword = settings.rememberPassword.first(),
+                    useApiKey = settings.lastLoginApiKey.first(),
                     info = sessionMessage,
                 )
             }
@@ -102,7 +107,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             sessionManager.state.collect { session ->
                 if (session is SessionState.LoggedOut) {
-                    _state.update { it.copy(info = session.message, password = "", isLoading = false) }
+                    _state.update { it.copy(info = session.message, password = "", apiKey = "", isLoading = false) }
                 }
             }
         }
@@ -115,6 +120,8 @@ class LoginViewModel @Inject constructor(
     fun onUsernameChange(v: String) = _state.update { it.copy(username = v, error = null) }
     fun onPasswordChange(v: String) = _state.update { it.copy(password = v, error = null) }
     fun onRememberChange(v: Boolean) = _state.update { it.copy(rememberPassword = v) }
+    fun onApiKeyChange(v: String) = _state.update { it.copy(apiKey = v, error = null) }
+    fun setUseApiKey(on: Boolean) = _state.update { it.copy(useApiKey = on, error = null) }
 
     fun onNameChange(v: String) = _state.update { it.copy(name = v, error = null) }
     fun onRepeatPasswordChange(v: String) = _state.update { it.copy(repeatPassword = v, error = null) }
@@ -192,13 +199,21 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 serverRepository.saveServerUrls(s.primaryUrl, s.secondaryUrl)
-                sessionManager.login(s.username, s.password, s.rememberPassword)
+                if (s.useApiKey) {
+                    sessionManager.loginWithApiKey(s.apiKey)
+                } else {
+                    sessionManager.login(s.username, s.password, s.rememberPassword)
+                }
                 // Po udanym logowaniu SessionManager zmienia stan na LoggedIn,
                 // a MainActivity sama przełącza ekran.
-                _state.update { it.copy(isLoading = false, password = "") }
+                _state.update { it.copy(isLoading = false, password = "", apiKey = "") }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                val message = if (e.isUnauthorized()) str(R.string.login_bad_credentials) else e.toUserMessage()
+                val message = when {
+                    !e.isUnauthorized() -> e.toUserMessage()
+                    s.useApiKey -> str(R.string.login_bad_api_key)
+                    else -> str(R.string.login_bad_credentials)
+                }
                 _state.update { it.copy(isLoading = false, error = message) }
             }
         }

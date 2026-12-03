@@ -28,6 +28,10 @@ import pl.homebox.client.data.remote.dto.TagDto
 import pl.homebox.client.data.remote.toDomain
 import pl.homebox.client.domain.model.EntityDetail
 import pl.homebox.client.domain.model.EntityForm
+import pl.homebox.client.domain.model.TagChange
+import pl.homebox.client.domain.model.ValueEntity
+import pl.homebox.client.domain.model.ValueSummary
+import pl.homebox.client.domain.model.computeValueSummary
 import pl.homebox.client.domain.model.EntitySummary
 import pl.homebox.client.domain.model.EntityType
 import pl.homebox.client.domain.model.FieldType
@@ -294,6 +298,7 @@ class OfflineStore @Inject constructor(
                 updatedAt = now,
                 localOnly = true,
                 pending = true,
+                purchasePrice = form.priceValue ?: 0.0,
             )
         )
         saveDetail(EntityDto(id = localId, name = form.name.trim(), createdAt = now, updatedAt = now).withForm(form))
@@ -312,15 +317,16 @@ class OfflineStore @Inject constructor(
                 description = form.description.trim().ifEmpty { null },
                 tagIds = form.tagIds.joinToString(","),
                 pending = true,
+                purchasePrice = form.priceValue ?: row.purchasePrice,
             )
         )
         val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
         if (dto != null) saveDetail(dto.withForm(form))
     }
 
-    suspend fun applyQuantity(id: String, quantity: Double) {
+    suspend fun applyQuantity(id: String, quantity: Double, pending: Boolean = true) {
         val row = entities.get(id) ?: return
-        entities.upsert(row.copy(quantity = quantity, pending = true))
+        entities.upsert(row.copy(quantity = quantity, pending = row.pending || pending))
     }
 
     /** Nowe miejsce obiektu. pending = false, gdy zmiana jest już na serwerze. */
@@ -338,6 +344,33 @@ class OfflineStore @Inject constructor(
         entities.upsert(row.copy(archived = archived, pending = row.pending || pending))
         val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
         if (dto != null) saveDetail(dto.copy(archived = archived))
+    }
+
+    /** Wartość inwentarza z kopii w telefonie (działa też offline). */
+    suspend fun valueSummary(): ValueSummary = withContext(Dispatchers.Default) {
+        computeValueSummary(
+            entities.all().map { ValueEntity(it.id, it.name, it.parentId, it.isLocation, it.archived, it.quantity, it.purchasePrice) },
+        )
+    }
+
+    /** Waluta kolekcji (kod ISO, np. PLN) zapamiętana przy ostatnim połączeniu. */
+    suspend fun currency(): String? = kv.get(KEY_CURRENCY)
+
+    suspend fun saveCurrency(code: String) = kv.put(KeyValueRow(KEY_CURRENCY, code))
+
+    /** Aktualne tagi obiektów z kopii w telefonie (ID obiektu → ID tagów). */
+    suspend fun tagIdsOf(ids: Collection<String>): Map<String, Set<String>> =
+        ids.associateWith { id -> entities.get(id)?.tagIdList?.toSet().orEmpty() }
+
+    /** Dopisuje/zdejmuje tagi. pending = false, gdy zmiana jest już na serwerze. */
+    suspend fun applyTags(id: String, change: TagChange, pending: Boolean = true) {
+        val row = entities.get(id) ?: return
+        entities.upsert(row.copy(tagIds = change.applyTo(row.tagIdList).joinToString(","), pending = row.pending || pending))
+        val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
+        if (dto != null) {
+            val tagsById = tagDtos().associateBy { it.id }
+            saveDetail(dto.copy(tags = change.applyTo(dto.tags.map { it.id }).mapNotNull { tagsById[it] }))
+        }
     }
 
     suspend fun applyDelete(id: String, moveChildrenTo: String?, moveChildren: Boolean) {
@@ -439,10 +472,17 @@ class OfflineStore @Inject constructor(
     suspend fun dropLocal(localId: String, moveChildrenTo: String?) {
         ops.all().forEach { row ->
             val op = decode(row) ?: return@forEach
-            if (op is OfflineOp.Move && localId in op.ids) {
-                // Usunięty obiekt wypada z listy przenoszonych; pusta lista = nic do wysłania.
-                val rest = op.copy(ids = op.ids - localId)
-                if (rest.ids.isEmpty()) ops.delete(row.id) else ops.update(row.copy(payload = encode(rest)))
+            val multi: Pair<List<String>, (List<String>) -> OfflineOp>? = when (op) {
+                is OfflineOp.Move -> op.ids to { ids -> op.copy(ids = ids) }
+                is OfflineOp.Tags -> op.ids to { ids -> op.copy(ids = ids) }
+                is OfflineOp.QuantityMany -> op.ids to { ids -> op.copy(ids = ids) }
+                is OfflineOp.ArchiveMany -> op.ids to { ids -> op.copy(ids = ids) }
+                else -> null
+            }
+            if (multi != null && localId in multi.first) {
+                // Usunięty obiekt wypada z listy zmienianych; pusta lista = nic do wysłania.
+                val rest = multi.first - localId
+                if (rest.isEmpty()) ops.delete(row.id) else ops.update(row.copy(payload = encode(multi.second(rest))))
                 return@forEach
             }
             val target = when (op) {
@@ -452,7 +492,8 @@ class OfflineStore @Inject constructor(
                 is OfflineOp.Photos -> op.id
                 is OfflineOp.Delete -> op.id
                 is OfflineOp.Archive -> op.id
-                is OfflineOp.Move, is OfflineOp.CreateTag -> null
+                is OfflineOp.Move, is OfflineOp.CreateTag, is OfflineOp.Tags,
+                is OfflineOp.QuantityMany, is OfflineOp.ArchiveMany -> null
             }
             if (target == localId) {
                 deleteFilesOf(op)
@@ -581,6 +622,7 @@ class OfflineStore @Inject constructor(
         const val KEY_TYPES = "types"
         const val KEY_SNAPSHOT_AT = "snapshot_at"
         const val KEY_ID_REMAP = "id_remap"
+        const val KEY_CURRENCY = "currency"
     }
 }
 
@@ -607,6 +649,7 @@ internal fun EntitySummaryDto.toRow() = EntityRow(
     thumbnailId = thumbnailId.realId() ?: imageId.realId(),
     createdAt = createdAt,
     updatedAt = updatedAt,
+    purchasePrice = purchasePrice,
 )
 
 private fun EntityRow.toFlat() = FlatEntity(id, name, parentId, isLocation, archived, typeId)

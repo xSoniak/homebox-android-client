@@ -257,12 +257,16 @@ data class EntityUpdateDto(
     val fields: List<CustomFieldDto>,
 )
 
-/** Częściowa zmiana (PATCH) – np. sama ilość albo przeniesienie do innego pudełka. */
+/**
+ * Częściowa zmiana (PATCH) – np. sama ilość, przeniesienie do innego pudełka albo tagi.
+ * Pole null = bez zmian; [tagIds] = dokładnie ta lista tagów (pusta usuwa wszystkie).
+ */
 @Serializable
 data class EntityPatchDto(
     val id: String,
     val quantity: Double? = null,
     val parentId: String? = null,
+    val tagIds: List<String>? = null,
 )
 
 @Serializable
@@ -277,4 +281,40 @@ data class AttachmentUpdateDto(
     val title: String,
     val type: String,
     val primary: Boolean,
+)
+
+/**
+ * Wpis konserwacji. Daty w formacie RRRR-MM-DD, pusty tekst = brak daty.
+ * Koszt serwer wysyła i przyjmuje jako tekst (pole Go „cost,string”).
+ */
+@Serializable
+data class MaintenanceEntryDto(
+    val id: String,
+    val name: String = "",
+    val description: String = "",
+    val completedDate: String = "",
+    val scheduledDate: String = "",
+    val cost: String = "0",
+    /** Tylko w liście dla całej kolekcji. */
+    val itemName: String? = null,
+    @SerialName("itemID")
+    val itemId: String? = null,
+)
+
+/** Treść POST/PUT wpisu konserwacji (musi mieć datę wykonania albo planowaną). */
+@Serializable
+data class MaintenanceWriteDto(
+    val name: String,
+    val description: String,
+    val completedDate: String,
+    val scheduledDate: String,
+    val cost: String,
+)
+
+/** Wartość przedmiotów w lokalizacji (GET /groups/statistics/locations). */
+@Serializable
+data class LocationValueDto(
+    val id: String,
+    val name: String = "",
+    val total: Double = 0.0,
 )

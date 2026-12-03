@@ -70,4 +70,27 @@ class OfflineOpTest {
         assertEquals("server", op.id)
         assertEquals(false, op.archived)
     }
+
+    @Test
+    fun bulkOpsSurviveSerializationAndRemap() {
+        val local = LocalIds.new()
+        val localTag = LocalIds.new()
+        val ops = listOf<OfflineOp>(
+            OfflineOp.Tags(listOf("a", local), add = setOf(localTag), remove = setOf("old")),
+            OfflineOp.QuantityMany(listOf("a", local), 3.0),
+            OfflineOp.ArchiveMany(listOf("a", local), archived = true),
+        )
+        for (op in ops) {
+            val decoded = json.decodeFromString(OfflineOp.serializer(), json.encodeToString(OfflineOp.serializer(), op))
+            assertEquals(op, decoded)
+            assertTrue(local in decoded.referencedIds())
+            val remapped = decoded.remap(local, "server")
+            assertTrue("server" in remapped.referencedIds())
+            assertTrue(local !in remapped.referencedIds())
+        }
+        val tags = (ops[0] as OfflineOp.Tags).remap(localTag, "server-tag") as OfflineOp.Tags
+        assertEquals(setOf("server-tag"), tags.add)
+        // Usunięty obiekt (remap na null) wypada z listy.
+        assertEquals(listOf("a"), (ops[1].remap(local, null) as OfflineOp.QuantityMany).ids)
+    }
 }

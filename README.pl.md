@@ -9,17 +9,21 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 
 ## Co potrafi
 
-- Logowanie, dwa adresy serwera z automatycznym przełączaniem, bezpieczne przechowywanie tokena.
+- Logowanie e-mailem i hasłem albo kluczem API (osobna opcja na ekranie logowania), dwa adresy serwera z automatycznym przełączaniem, bezpieczne przechowywanie tokena.
 - Lista przedmiotów z wyszukiwaniem, filtrami i sortowaniem; drzewo lokalizacji z liczbą przedmiotów.
 - Szczegóły ze zdjęciami, dodawanie/edycja/usuwanie, „Dodaj tutaj”, „Zapisz i dodaj następny”.
 - Zdjęcia z aparatu i galerii, załączniki (PDF).
-- Skaner etykiet QR (CameraX + ML Kit, na telefonie), latarka, ręczne wpisanie numeru.
+- Skaner etykiet QR (CameraX + ZXing, na telefonie), latarka, ręczne wpisanie numeru.
 - Tryb offline z kolejką zmian i automatyczną synchronizacją.
-- Zaznaczanie kilku przedmiotów: przenoszenie hurtem do innego pudełka/lokalizacji i etykiety do druku.
+- Zaznaczanie kilku przedmiotów: przenoszenie hurtem do innego pudełka/lokalizacji, dodawanie i zdejmowanie tagów,
+  ustawianie ilości, archiwizacja i etykiety do druku (także offline).
+- Konserwacja: dziennik przeglądów, serwisu i wymian przy przedmiocie (wykonane i zaplanowane, koszt, notatki),
+  „Wykonane” z zaplanowaniem kolejnego terminu, przypomnienie nad listą o zaległych i zbliżających się terminach.
+- Wartość inwentarza (opcjonalnie, domyślnie wyłączona): karta nad listą z łączną wartością i najcenniejszymi miejscami.
 - Etykiety z kodami QR (PDF): pojedyncze z menu ⋮ albo cały arkusz dla zaznaczonych; drukowanie lub udostępnienie.
 - Archiwum w zakładce Lokalizacje – wygodne przywracanie zarchiwizowanych przedmiotów.
 - Dokumenty PDF (instrukcje, paragony, gwarancje): dodawanie z telefonu, otwieranie, usuwanie.
-- Wysyłanie zmian z trybu offline w tle – także gdy aplikacja jest zamknięta.
+- Wysyłanie zmian z trybu offline w tle – także gdy aplikacja jest zamknięta (można wyłączyć – wtedy nic nie działa w tle).
 - Zakładanie kont w aplikacji (także z kodem zaproszenia, gdy rejestracja na serwerze jest wyłączona), zapraszanie
   innych kodem, linkiem albo kodem QR i dołączanie do cudzej kolekcji kodem.
 - Kolekcje (np. drugi dom): przełączanie, zakładanie i usuwanie (z potwierdzeniem hasłem).
@@ -84,11 +88,12 @@ Pliki są w `app/build/outputs/apk/release/` (albo `…/apk/debug/`):
 
 | Plik | Dla kogo |
 |---|---|
-| `app-arm64-v8a-release.apk` (ok. 10 MB) | **prawie każdy telefon z ostatnich lat – weź ten** |
-| `app-universal-release.apk` (ok. 25 MB) | gdy instalacja tamtego zgłosi „aplikacja niezgodna z urządzeniem”, oraz stare telefony 32-bitowe |
+| `app-arm64-v8a-release.apk` (ok. 4 MB) | **prawie każdy telefon z ostatnich lat – weź ten** |
+| `app-universal-release.apk` (ok. 4 MB) | gdy instalacja tamtego zgłosi „aplikacja niezgodna z urządzeniem”, oraz stare telefony 32-bitowe |
 | `app-x86_64-release.apk` | emulator na komputerze |
 
-Jest kilka plików, bo skaner kodów ma osobną bibliotekę dla każdego typu procesora. Jeden plik dla wszystkich ważyłby 25 MB.
+Przy domyślnym skanerze ZXing wszystkie pliki ważą ok. 4 MB i działają tak samo. Podział ma znaczenie tylko przy
+skanerze ML Kit (zob. „Silnik skanera”), który ma osobną bibliotekę dla każdego typu procesora (plik uniwersalny ok. 25 MB).
 
 ### Krok 3. Przenieś na telefon i zainstaluj
 
@@ -127,7 +132,10 @@ Zbuduj nowy APK i zainstaluj go **na wierzch** starej wersji. Dane, logowanie i 
 1. **Adres główny:** zwykle adres w sieci lokalnej, np. `http://192.168.1.10:3100`.
 2. **Adres zapasowy:** adres zewnętrzny, np. `https://box.example.com`.
 3. Przyciskiem **Testuj połączenie** sprawdzisz oba adresy.
-4. Wpisz e-mail i hasło, a potem kliknij **Zaloguj**.
+4. Wpisz e-mail i hasło, a potem kliknij **Zaloguj**. Zamiast hasła możesz wybrać **Klucz API** i wkleić klucz
+   utworzony na stronie HomeBoxa (profil → klucze API) albo w Administracja → Konto. Przydaje się przy kontach
+   logowanych przez SSO, które nie mają hasła. Klucza nie da się odświeżyć: gdy wygaśnie albo zostanie usunięty,
+   aplikacja wyloguje i poprosi o nowy. Wylogowanie usuwa klucz tylko z telefonu – na serwerze unieważnisz go osobno.
 
 Nie musisz wpisywać `http://`. Adres IP dostanie `http://`, a domena `https://`. Aplikacja usuwa też końcówki typu `/api/v1`.
 
@@ -175,6 +183,40 @@ Nie musisz wpisywać `http://`. Adres IP dostanie `http://`, a domena `https://`
   Warto to zrobić przed zejściem do piwnicy, zwłaszcza na danych komórkowych.
 - **Nie działa offline:** ustawianie zdjęcia głównego i usuwanie zdjęć. Załączniki PDF działają, jeśli były już raz otwarte.
 - **Wylogowanie** usuwa kopię i niewysłane zmiany. Aplikacja ostrzega, jeśli coś jeszcze czeka na wysłanie.
+- **Wysyłanie w tle** (Ustawienia → Tryb offline → „Wysyłaj w tle”, domyślnie włączone): zmiany wyślą się także przy
+  zamkniętej aplikacji. Po wyłączeniu aplikacja nic nie robi w tle – kolejka wysyła się tylko wtedy, gdy aplikacja
+  jest otwarta na ekranie.
+
+### Zmiany hurtem
+
+Przytrzymaj przedmiot na liście (albo ☑ przy „Zawartość” w pudełku), zaznacz kolejne i otwórz menu ⋮:
+
+- **Przenieś** – jak w menedżerze plików: wybierz miejsce w zakładce Lokalizacje i „Przenieś tutaj”.
+- **Tagi…** – lista wszystkich tagów: ✓ = dodaj wszystkim, puste = zdejmij wszystkim, kreska = mają go tylko
+  niektóre (zostaw, by nic nie zmieniać). Można od razu założyć nowy tag.
+- **Ilość…** – ta sama ilość dla wszystkich zaznaczonych.
+- **Przenieś do archiwum** – z potwierdzeniem; przywracanie w Lokalizacje → Archiwum.
+- **Etykiety** – arkusz etykiet QR do druku.
+
+Bez zasięgu zmiany trafiają do kolejki jako jedna pozycja i wysyłają się po powrocie połączenia.
+
+### Konserwacja
+
+- W szczegółach przedmiotu sekcja **Konserwacja** pokazuje najbliższy termin i ostatni wpis; dotknięcie otwiera dziennik.
+- **Dodaj wpis:** co zrobiono (np. „Wymiana filtra”), data wykonania (domyślnie dziś) albo termin na przyszłość, koszt, notatki.
+- **„Wykonane”** przy zaplanowanym wpisie: dostaje dzisiejszą datę, a jednym dotknięciem można zaplanować kolejny raz
+  (za 1, 3, 6 miesięcy albo za rok).
+- Gdy coś jest **po terminie** albo wypada w ciągu 7 dni, nad listą przedmiotów pojawia się karta. Pełna lista terminów
+  w całej kolekcji: dotknięcie karty albo Ustawienia → Funkcje → „Zaplanowana konserwacja”.
+- Serwer HomeBox sam może wysłać przypomnienie w dniu terminu przez powiadomienia (Administracja → Powiadomienia).
+- Konserwacja wymaga połączenia z serwerem. Całość można ukryć: Ustawienia → Funkcje → Konserwacja.
+
+### Wartość inwentarza
+
+Ustawienia → Funkcje → **Wartość inwentarza** (domyślnie wyłączone). Nad listą przedmiotów pojawia się karta
+z łączną wartością (cena zakupu × ilość, bez archiwum – tak samo liczy serwer HomeBox) i liczbą przedmiotów z ceną.
+Po rozwinięciu – najcenniejsze miejsca (razem z zawartością pudełek); dotknięcie miejsca filtruje listę.
+Wartość liczona jest w telefonie z kopii offline, więc działa też bez zasięgu.
 
 ### Kolekcje – np. drugi dom
 
@@ -293,11 +335,18 @@ Administracja wymaga połączenia z serwerem (nie działa offline).
 - **Latarka:** szara ikona oznacza wyłączoną, biała włączoną. Pojawia się tylko w telefonach z lampą błyskową.
 - **⌨:** ręczne wpisanie numeru zasobu, np. `000-123`.
 - **Inny kod** (np. kod kreskowy produktu): aplikacja proponuje wyszukanie go wśród przedmiotów.
-- **Prywatność:** rozpoznawanie odbywa się na telefonie (ML Kit, model wbudowany), obraz z aparatu nigdzie nie jest wysyłany.
+- **Prywatność:** rozpoznawanie odbywa się na telefonie, obraz z aparatu nigdzie nie jest wysyłany.
+- **Silnik skanera:** domyślnie [ZXing](https://github.com/zxing/zxing) (Apache-2.0) – cała aplikacja jest wolnym
+  oprogramowaniem. Zamiast niego można zbudować wersję z Google ML Kit (zamknięta biblioteka, nieco lepiej czyta
+  przy słabym świetle i z daleka): w `gradle.properties` zmień `homebox.scanner=zxing` na `homebox.scanner=mlkit`
+  albo jednorazowo `./gradlew assembleRelease -Phomebox.scanner=mlkit`. Kod obu silników jest w
+  `app/src/scannerZxing` i `app/src/scannerMlkit`.
 
 ### Bezpieczeństwo
 
 - **Token sesji:** zaszyfrowany kluczem AES-256 z Android Keystore (systemowy sejf telefonu).
+- **Klucz API** (przy logowaniu kluczem): zaszyfrowany tak samo jak token. Wejście do Administracji przyjmuje wtedy
+  hasło do konta albo ten sam klucz.
 - **Hasło:** zapisywane tylko przy opcji „Zapamiętaj hasło”, zaszyfrowane tak samo. Wyłączenie opcji od razu usuwa hasło.
   Hasła nie ma w kodzie źródłowym.
 - **HTTP:** zwykłe HTTP jest dozwolone (dla adresu lokalnego). Aplikacja ostrzega, gdy adres spoza sieci lokalnej używa `http://`.

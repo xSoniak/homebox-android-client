@@ -3,10 +3,13 @@ package pl.homebox.client.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Numbers
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,12 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import pl.homebox.client.R
+import pl.homebox.client.ui.bulk.BulkAction
 import pl.homebox.client.util.plural
 import pl.homebox.client.util.str
 
 /**
  * Górny pasek w trybie zaznaczania (po przytrzymaniu przedmiotu na liście).
- * Akcje na zaznaczonych są w menu ⋮: przeniesienie i etykiety do druku.
+ * Akcje na zaznaczonych są w menu ⋮: przeniesienie, tagi, ilość, archiwum i etykiety do druku.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +42,7 @@ fun SelectionTopBar(
     onSelectAll: (() -> Unit)?,
     onMove: () -> Unit,
     onLabels: () -> Unit,
+    onBulk: (BulkAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -60,6 +65,33 @@ fun SelectionTopBar(
                         onClick = {
                             menu = false
                             onMove()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(str(R.string.bulk_tags_action)) },
+                        leadingIcon = { Icon(Icons.Outlined.Sell, null) },
+                        enabled = count > 0,
+                        onClick = {
+                            menu = false
+                            onBulk(BulkAction.TAGS)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(str(R.string.bulk_quantity_action)) },
+                        leadingIcon = { Icon(Icons.Outlined.Numbers, null) },
+                        enabled = count > 0,
+                        onClick = {
+                            menu = false
+                            onBulk(BulkAction.QUANTITY)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(str(R.string.archive_action)) },
+                        leadingIcon = { Icon(Icons.Outlined.Archive, null) },
+                        enabled = count > 0,
+                        onClick = {
+                            menu = false
+                            onBulk(BulkAction.ARCHIVE)
                         },
                     )
                     DropdownMenuItem(

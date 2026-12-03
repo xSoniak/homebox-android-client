@@ -10,6 +10,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.CardDefaults
 import androidx.compose.ui.draw.clip
 import pl.homebox.client.ui.components.SelectionTopBar
+import pl.homebox.client.ui.bulk.BulkAction
+import pl.homebox.client.ui.bulk.BulkEditDialog
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import pl.homebox.client.ui.labels.LabelSheet
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material.icons.outlined.Add
@@ -114,10 +118,21 @@ fun ItemsScreen(
     pendingSearch: String? = null,
     onPendingSearchHandled: () -> Unit = {},
     onStartMove: (List<String>) -> Unit = {},
+    onOpenMaintenance: () -> Unit = {},
     viewModel: ItemsViewModel = hiltViewModel(),
 ) {
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     var labelIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var bulk by remember { mutableStateOf<Pair<List<String>, BulkAction>?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(message) {
+        message?.let {
+            snackbar.showSnackbar(it)
+            message = null
+        }
+    }
+    val overview by viewModel.overview.collectAsStateWithLifecycle()
     // „Wstecz” w trybie zaznaczania najpierw odznacza wszystko.
     BackHandler(enabled = selected.isNotEmpty()) { viewModel.clearSelection() }
     val searchText by viewModel.searchText.collectAsStateWithLifecycle()
@@ -176,6 +191,7 @@ fun ItemsScreen(
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
         floatingActionButton = {
             if (selected.isEmpty()) ExtendedFloatingActionButton(
                 onClick = onAdd,
@@ -197,6 +213,7 @@ fun ItemsScreen(
                         onStartMove(ids)
                     },
                     onLabels = { labelIds = selected.toList() },
+                    onBulk = { bulk = selected.toList() to it },
                 )
             } else Column {
                 SearchHeader(
@@ -255,6 +272,21 @@ fun ItemsScreen(
                     gridState = gridState,
                     selected = selected,
                     onToggleSelect = viewModel::toggleSelected,
+                    // Karty tylko na „czystej” liście (bez wyszukiwania i filtrów). Przy zaznaczaniu
+                    // zostają – inaczej lista przesunęłaby się pod palcem.
+                    header = if (searchText.isBlank() && !filter.isActive &&
+                        (overview.values != null || overview.due != null)
+                    ) {
+                        {
+                            OverviewCards(
+                                state = overview,
+                                onOpenMaintenance = onOpenMaintenance,
+                                onShowLocation = viewModel::setLocation,
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -262,6 +294,19 @@ fun ItemsScreen(
 
     labelIds?.let { ids ->
         LabelSheet(ids = ids, onDismiss = { labelIds = null })
+    }
+
+    bulk?.let { (ids, action) ->
+        BulkEditDialog(
+            ids = ids,
+            action = action,
+            onDismiss = { bulk = null },
+            onDone = {
+                bulk = null
+                viewModel.clearSelection()
+                message = it
+            },
+        )
     }
 
     if (showFilters) {
@@ -386,7 +431,16 @@ private fun ItemsGrid(
     gridState: LazyGridState,
     selected: Set<String>,
     onToggleSelect: (String) -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
+    // Karta pojawia się po wczytaniu listy – lista trzyma pozycję pierwszego przedmiotu,
+    // więc karta wskoczyłaby nad ekran. Gdy lista była na samej górze, pokaż kartę.
+    val hasHeader = header != null
+    LaunchedEffect(hasHeader) {
+        if (hasHeader && gridState.firstVisibleItemIndex == 1 && gridState.firstVisibleItemScrollOffset == 0) {
+            gridState.scrollToItem(0)
+        }
+    }
     // Telefon w pionie: 1 kolumna; w poziomie / tablet: 2+ kolumny.
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 340.dp),
@@ -397,6 +451,7 @@ private fun ItemsGrid(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        if (header != null) item(key = "overview", span = { GridItemSpan(maxLineSpan) }) { header() }
         items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
             val item = items[index]
             if (item != null) {

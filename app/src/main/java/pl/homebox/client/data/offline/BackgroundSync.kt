@@ -14,6 +14,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.first
+import pl.homebox.client.data.local.SettingsRepository
 import pl.homebox.client.data.repository.SessionManager
 import pl.homebox.client.data.repository.SessionState
 import java.util.concurrent.TimeUnit
@@ -25,6 +26,7 @@ import java.util.concurrent.TimeUnit
  * „jest sieć”. System uruchomi je po powrocie zasięgu (np. po wyjściu z piwnicy).
  * Jeśli serwer jeszcze nie odpowiada (np. tylko adres w sieci domowej, a telefon jest poza domem),
  * zadanie ponawia się z rosnącymi odstępami, aż kolejka się wyśle.
+ * Użytkownik może to wyłączyć w Ustawieniach (wtedy kolejka wysyła się tylko przy otwartej aplikacji).
  */
 object BackgroundSync {
     private const val WORK_NAME = "offline-queue-sync"
@@ -50,12 +52,15 @@ interface SyncWorkerEntryPoint {
     fun syncManager(): SyncManager
     fun offlineStore(): OfflineStore
     fun sessionManager(): SessionManager
+    fun settings(): SettingsRepository
 }
 
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val deps = EntryPointAccessors.fromApplication(applicationContext, SyncWorkerEntryPoint::class.java)
+        // Wysyłanie w tle wyłączone w ustawieniach – kolejka poczeka na otwarcie aplikacji.
+        if (!deps.settings().backgroundSync.first()) return Result.success()
         // Po zimnym starcie sesja wczytuje się chwilę z zaszyfrowanego magazynu.
         val session = deps.sessionManager().state.first { it !is SessionState.Loading }
         if (session !is SessionState.LoggedIn) return Result.success()

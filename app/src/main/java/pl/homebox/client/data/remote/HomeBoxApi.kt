@@ -8,7 +8,10 @@ import pl.homebox.client.data.remote.dto.EntityUpdateDto
 import pl.homebox.client.data.remote.dto.TagCreateDto
 import pl.homebox.client.data.remote.dto.EntityListDto
 import pl.homebox.client.data.remote.dto.EntityTypeDto
+import pl.homebox.client.data.remote.dto.LocationValueDto
 import pl.homebox.client.data.remote.dto.LoginRequestDto
+import pl.homebox.client.data.remote.dto.MaintenanceEntryDto
+import pl.homebox.client.data.remote.dto.MaintenanceWriteDto
 import pl.homebox.client.data.remote.dto.PathItemDto
 import pl.homebox.client.data.remote.dto.RefreshResponseDto
 import pl.homebox.client.data.remote.dto.RegisterRequestDto
@@ -21,6 +24,7 @@ import retrofit2.Response
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.http.Body
+import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.Part
 import retrofit2.http.DELETE
@@ -69,6 +73,10 @@ interface HomeBoxApi {
 
     @POST("api/v1/users/logout")
     suspend fun logout(): Response<Unit>
+
+    /** Sprawdzenie klucza API przy logowaniu: konto, do którego należy (401 = zły lub wygasły klucz). */
+    @GET("api/v1/users/self")
+    suspend fun selfWith(@Header(AuthInterceptor.AUTHORIZATION) authorization: String): pl.homebox.client.data.remote.dto.UserSelfWrapperDto
 
     /**
      * Lista encji. Bez filtra typu serwer zwraca przedmioty (bez lokalizacji)
@@ -149,4 +157,29 @@ interface HomeBoxApi {
     /** Wyszukanie po numerze zasobu (np. "000-123") – używane przez skaner QR. */
     @GET("api/v1/assets/{assetId}")
     suspend fun byAssetId(@Path("assetId") assetId: String): EntityListDto
+
+    // ------------------------------------------------------------------ konserwacja
+
+    /** Dziennik konserwacji jednego obiektu; status: scheduled | completed | both. */
+    @GET("api/v1/entities/{id}/maintenance")
+    suspend fun maintenanceOf(@Path("id") id: String, @Query("status") status: String = "both"): List<MaintenanceEntryDto>
+
+    @POST("api/v1/entities/{id}/maintenance")
+    suspend fun createMaintenance(@Path("id") id: String, @Body body: MaintenanceWriteDto): MaintenanceEntryDto
+
+    @PUT("api/v1/maintenance/{id}")
+    suspend fun updateMaintenance(@Path("id") id: String, @Body body: MaintenanceWriteDto): MaintenanceEntryDto
+
+    @DELETE("api/v1/maintenance/{id}")
+    suspend fun deleteMaintenance(@Path("id") id: String): Response<Unit>
+
+    /** Konserwacja w całej kolekcji (z nazwą i ID obiektu). */
+    @GET("api/v1/maintenance")
+    suspend fun allMaintenance(@Query("status") status: String = "scheduled"): List<MaintenanceEntryDto>
+
+    // ------------------------------------------------------------------ podsumowanie wartości
+
+    /** Wartość przedmiotów w poszczególnych lokalizacjach. */
+    @GET("api/v1/groups/statistics/locations")
+    suspend fun locationValues(): List<LocationValueDto>
 }

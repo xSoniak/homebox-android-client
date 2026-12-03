@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -24,7 +27,13 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import pl.homebox.client.data.local.SettingsRepository
 import pl.homebox.client.data.repository.EntityRepository
+import pl.homebox.client.data.repository.MaintenanceRepository
+import pl.homebox.client.data.repository.OverviewRepository
+import pl.homebox.client.data.repository.ValueOverview
+import pl.homebox.client.domain.model.MaintenanceDue
+import pl.homebox.client.domain.model.dueSummary
 import pl.homebox.client.data.repository.ItemsPagingSource
 import pl.homebox.client.domain.model.EntitySummary
 import pl.homebox.client.domain.model.ItemQuery
@@ -53,11 +62,41 @@ data class FilterOptions(
     val error: String? = null,
 )
 
+/** Karty nad listą: wartość inwentarza i terminy konserwacji (null = karta ukryta). */
+data class OverviewState(
+    val values: ValueOverview? = null,
+    val due: MaintenanceDue? = null,
+)
+
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ItemsViewModel @Inject constructor(
     private val repository: EntityRepository,
+    private val overviewRepository: OverviewRepository,
+    private val maintenance: MaintenanceRepository,
+    settings: SettingsRepository,
 ) : ViewModel() {
+
+    private val _overview = MutableStateFlow(OverviewState())
+    val overview: StateFlow<OverviewState> = _overview.asStateFlow()
+
+    init {
+        // Karty odświeżają się po zmianie ustawień, danych w aplikacji i po pobraniu świeżej kopii.
+        val dataChanged = merge(repository.changes.map { }, repository.snapshotRefreshed).onStart { emit(Unit) }
+        viewModelScope.launch {
+            combine(settings.showValueSummary, settings.showMaintenance, dataChanged) { values, maint, _ -> values to maint }
+                .debounce(200)
+                .collectLatest { (showValues, showMaintenance) ->
+                    val values = if (showValues) runCatching { overviewRepository.values() }.getOrNull() else null
+                    val due = if (showMaintenance) {
+                        runCatching { maintenance.scheduled().dueSummary() }.getOrNull()?.takeIf { !it.isEmpty }
+                    } else {
+                        null
+                    }
+                    _overview.value = OverviewState(values, due)
+                }
+        }
+    }
 
     /** Licznik zmian danych (dodanie/edycja/usunięcie) – lista się wtedy odświeża. */
     val changes: StateFlow<Long> = repository.changes

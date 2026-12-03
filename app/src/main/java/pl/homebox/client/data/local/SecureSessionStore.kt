@@ -18,6 +18,8 @@ data class StoredSession(
     val expiresAt: Instant?,
     val attachmentToken: String?,
     val username: String,
+    /** Zalogowano kluczem API (token = klucz; nie wygasa w sposób znany aplikacji, nie da się go odświeżyć). */
+    val apiKey: Boolean = false,
 )
 
 data class StoredCredentials(val username: String, val password: String)
@@ -37,6 +39,7 @@ class SecureSessionStore @Inject constructor(
         val ATTACHMENT_TOKEN = stringPreferencesKey("attachment_token")
         val USERNAME = stringPreferencesKey("username")
         val PASSWORD = stringPreferencesKey("password")
+        val AUTH_METHOD = stringPreferencesKey("auth_method")
     }
 
     suspend fun loadSession(): StoredSession? = withContext(Dispatchers.IO) {
@@ -47,6 +50,7 @@ class SecureSessionStore @Inject constructor(
             expiresAt = prefs[Keys.EXPIRES_AT]?.let { runCatching { Instant.parse(it) }.getOrNull() },
             attachmentToken = prefs[Keys.ATTACHMENT_TOKEN]?.let(cipher::decrypt),
             username = prefs[Keys.USERNAME]?.let(cipher::decrypt).orEmpty(),
+            apiKey = prefs[Keys.AUTH_METHOD] == AUTH_API_KEY,
         )
     }
 
@@ -59,6 +63,7 @@ class SecureSessionStore @Inject constructor(
             if (session.expiresAt != null) it[Keys.EXPIRES_AT] = session.expiresAt.toString() else it.remove(Keys.EXPIRES_AT)
             if (attachment != null) it[Keys.ATTACHMENT_TOKEN] = attachment else it.remove(Keys.ATTACHMENT_TOKEN)
             it[Keys.USERNAME] = username
+            if (session.apiKey) it[Keys.AUTH_METHOD] = AUTH_API_KEY else it.remove(Keys.AUTH_METHOD)
         }
     }
 
@@ -81,5 +86,9 @@ class SecureSessionStore @Inject constructor(
     /** Wylogowanie: usuwa token i hasło. */
     suspend fun clearAll() {
         dataStore.edit { it.clear() }
+    }
+
+    private companion object {
+        const val AUTH_API_KEY = "api_key"
     }
 }

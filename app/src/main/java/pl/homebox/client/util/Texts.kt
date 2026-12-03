@@ -91,3 +91,20 @@ fun str(@StringRes id: Int, vararg args: Any): String = Texts.context().getStrin
 /** Odmiana przez liczbę (1 przedmiot, 2 przedmioty, 5 przedmiotów / 1 item, 2 items). */
 fun plural(@PluralsRes id: Int, count: Int, vararg args: Any): String =
     Texts.context().resources.getQuantityString(id, count, *(if (args.isEmpty()) arrayOf<Any>(count) else args))
+
+/**
+ * Kwota w walucie kolekcji w formacie języka aplikacji (np. 1 234,50 zł / PLN 1,234.50).
+ * Nieznany kod waluty – liczba z kodem obok.
+ */
+fun formatMoney(amount: Double, currencyCode: String?): String {
+    val locale = appLocale()
+    val currency = currencyCode?.let { runCatching { java.util.Currency.getInstance(it.uppercase()) }.getOrNull() }
+    return if (currency != null) {
+        java.text.NumberFormat.getCurrencyInstance(locale).apply { this.currency = currency }.format(amount)
+    } else {
+        java.text.NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 2
+        }.format(amount) + (currencyCode?.let { " $it" } ?: "")
+    }
+}

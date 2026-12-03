@@ -85,6 +85,34 @@ sealed interface OfflineOp {
         override fun remap(from: String, to: String?) = if (id == from && to != null) copy(id = to) else this
     }
 
+    /** Dopisanie/zdjęcie tagów kilku obiektom (każdy zachowuje pozostałe tagi). */
+    @Serializable
+    @SerialName("tags")
+    data class Tags(val ids: List<String>, val add: Set<String>, val remove: Set<String>) : OfflineOp {
+        override fun referencedIds() = ids.toSet() + add
+        override fun remap(from: String, to: String?) = copy(
+            ids = ids.mapNotNull { if (it == from) to else it },
+            add = if (from in add) (add - from) + setOfNotNull(to) else add,
+            remove = if (from in remove) (remove - from) + setOfNotNull(to) else remove,
+        )
+    }
+
+    /** Ta sama ilość dla kilku obiektów. */
+    @Serializable
+    @SerialName("quantity-many")
+    data class QuantityMany(val ids: List<String>, val quantity: Double) : OfflineOp {
+        override fun referencedIds() = ids.toSet()
+        override fun remap(from: String, to: String?) = copy(ids = ids.mapNotNull { if (it == from) to else it })
+    }
+
+    /** Archiwizacja (albo przywrócenie) kilku obiektów. */
+    @Serializable
+    @SerialName("archive-many")
+    data class ArchiveMany(val ids: List<String>, val archived: Boolean) : OfflineOp {
+        override fun referencedIds() = ids.toSet()
+        override fun remap(from: String, to: String?) = copy(ids = ids.mapNotNull { if (it == from) to else it })
+    }
+
     @Serializable
     @SerialName("tag")
     data class CreateTag(val localId: String, val name: String) : OfflineOp {

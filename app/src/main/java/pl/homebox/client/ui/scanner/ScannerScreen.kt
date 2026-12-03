@@ -10,8 +10,6 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.ImageAnalysis
-import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
@@ -87,9 +85,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
 import pl.homebox.client.ui.navigation.LocalFloatingBarPadding
 
 /**
@@ -187,7 +182,7 @@ fun ScannerScreen(
     }
 }
 
-/** Podgląd z aparatu + analiza obrazu przez ML Kit. Aparat działa tylko, gdy ekran jest widoczny. */
+/** Podgląd z aparatu + rozpoznawanie kodów ([BarcodeEngine]). Aparat działa tylko, gdy ekran jest widoczny. */
 @Composable
 private fun CameraPreview(onFrame: (List<String>) -> Unit) {
     val context = LocalContext.current
@@ -201,34 +196,12 @@ private fun CameraPreview(onFrame: (List<String>) -> Unit) {
             setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
         }
     }
-    val scanner = remember {
-        BarcodeScanning.getClient(
-            BarcodeScannerOptions.Builder()
-                .setBarcodeFormats(
-                    Barcode.FORMAT_QR_CODE,
-                    Barcode.FORMAT_DATA_MATRIX,
-                    Barcode.FORMAT_CODE_128,
-                    Barcode.FORMAT_EAN_13,
-                    Barcode.FORMAT_EAN_8,
-                    Barcode.FORMAT_UPC_A,
-                )
-                .build()
-        )
-    }
+    // Silnik wybrany przy budowaniu: ZXing (otwarty) albo ML Kit – patrz BarcodeEngine.
+    val engine = remember { createBarcodeEngine(context) }
 
     DisposableEffect(lifecycleOwner) {
         val executor = ContextCompat.getMainExecutor(context)
-        controller.setImageAnalysisAnalyzer(
-            executor,
-            MlKitAnalyzer(listOf(scanner), ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL, executor) { result ->
-                // Najpierw kody QR (etykiety HomeBox), potem pozostałe; pusta lista też się liczy.
-                val codes = result.getValue(scanner).orEmpty()
-                    .filter { !it.rawValue.isNullOrBlank() }
-                    .sortedByDescending { it.format == Barcode.FORMAT_QR_CODE }
-                    .mapNotNull { it.rawValue }
-                currentOnFrame(codes)
-            },
-        )
+        engine.attach(controller, executor) { codes -> currentOnFrame(codes) }
         controller.bindToLifecycle(lifecycleOwner)
         controller.initializationFuture.addListener({
             hasFlash = controller.cameraInfo?.hasFlashUnit() == true
@@ -238,7 +211,7 @@ private fun CameraPreview(onFrame: (List<String>) -> Unit) {
             controller.unbind()
         }
     }
-    DisposableEffect(Unit) { onDispose { scanner.close() } }
+    DisposableEffect(Unit) { onDispose { engine.close() } }
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(

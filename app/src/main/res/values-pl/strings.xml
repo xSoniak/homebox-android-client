@@ -143,7 +143,7 @@
     <string name="admin_types_sub">Lokalizacja, Przedmiot, Pudełko…</string>
     <string name="admin_unlock">Odblokuj</string>
     <string name="admin_unlock_note">Odblokowanie trwa 10 minut od ostatniej czynności i znika po dłuższym wyjściu z aplikacji.</string>
-    <string name="admin_unlock_text">Administracja zmienia ustawienia serwera HomeBox. Dla bezpieczeństwa podaj ponownie hasło do konta.</string>
+    <string name="admin_unlock_text">Administracja zmienia ustawienia serwera HomeBox. Dla bezpieczeństwa podaj ponownie hasło do konta (przy logowaniu kluczem API możesz wpisać ten klucz).</string>
     <string name="admin_user">Użytkownik</string>
     <string name="admin_users">Użytkownicy</string>
     <string name="admin_uses_left">Pozostało użyć: %1$d</string>
@@ -386,7 +386,7 @@
     <string name="offline_sending">Wysyłanie…</string>
     <string name="offline_sheet_empty">Wszystko wysłane – serwer jest aktualny.</string>
     <string name="offline_sheet_failed">Serwer odrzucił część zmian. Możesz spróbować ponownie albo je odrzucić.</string>
-    <string name="offline_sheet_offline">Brak połączenia z serwerem. Możesz dalej dodawać i zmieniać – wszystko wyśle się samo, gdy wróci zasięg – nawet przy zamkniętej aplikacji.</string>
+    <string name="offline_sheet_offline">Brak połączenia z serwerem. Możesz dalej dodawać i zmieniać – wszystko wyśle się samo, gdy wróci zasięg.</string>
     <string name="offline_sheet_sending">Zmiany są wysyłane na serwer.</string>
     <string name="offline_sheet_title">Zmiany zapisane w telefonie</string>
     <string name="offline_stage_details">Szczegóły</string>
@@ -447,7 +447,7 @@
     <string name="settings_compress_hint">Do 2560 px (ok. 1 MB) – szybciej i mniej miejsca na serwerze. Pliki większe niż 11 MB są zmniejszane zawsze (limit serwera).</string>
     <string name="settings_download_all">Pobierz wszystko teraz</string>
     <string name="settings_download_done">Gotowe – wszystko jest dostępne także bez internetu.</string>
-    <string name="settings_download_hint">Szczegóły pobierają się też same w tle; miniatury zdjęć – tylko na Wi-Fi. Ten przycisk pobiera wszystko od razu (warto przed zejściem do piwnicy).</string>
+    <string name="settings_download_hint">Szczegóły pobierają się też same, gdy aplikacja jest otwarta; miniatury zdjęć – tylko na Wi-Fi. Ten przycisk pobiera wszystko od razu (warto przed zejściem do piwnicy).</string>
     <string name="settings_dynamic">Kolory z tapety (Material You)</string>
     <string name="settings_dynamic_hint">Dopasuj kolory aplikacji do tapety telefonu</string>
     <string name="settings_insecure">Adres poza siecią lokalną używa http:// – dane (w tym hasło) idą bez szyfrowania.</string>
@@ -456,7 +456,7 @@
     <string name="settings_logout">Wyloguj</string>
     <string name="settings_logout_text">Token, zapisane hasło i kopia offline zostaną usunięte z telefonu. Adresy serwera zostaną zachowane.</string>
     <string name="settings_logout_title">Wylogować?</string>
-    <string name="settings_offline_intro">Aplikacja trzyma w telefonie kopię Twojego HomeBoxa. Bez zasięgu (np. w piwnicy) możesz przeglądać, dodawać i zmieniać – zmiany wyślą się same, gdy wróci połączenie – także w tle, przy zamkniętej aplikacji.</string>
+    <string name="settings_offline_intro">Aplikacja trzyma w telefonie kopię Twojego HomeBoxa. Bez zasięgu (np. w piwnicy) możesz przeglądać, dodawać i zmieniać – zmiany wyślą się same, gdy wróci połączenie.</string>
     <string name="settings_offline_never">Jeszcze nie pobrano</string>
     <string name="settings_offline_stats">W telefonie: %1$d obiektów, pełne szczegóły: %2$d</string>
     <string name="settings_offline_updated">Ostatnia aktualizacja: %1$s</string>
@@ -789,4 +789,130 @@
         <item quantity="many">Dla %1$d osób, ważne do %2$s</item>
         <item quantity="other">Dla %1$d osoby, ważne do %2$s</item>
     </plurals>
+
+    <!-- 0.7.0: masowa edycja, konserwacja, wartość, wysyłanie w tle -->
+    <string name="queue_tags">Tagi: %1$s</string>
+    <string name="bulk_tags_action">Tagi…</string>
+    <string name="bulk_quantity_action">Ilość…</string>
+    <string name="bulk_tags_hint">Dotknij tagu, aby dodać go wszystkim zaznaczonym (✓) albo zdjąć wszystkim (puste). Kreska = mają go tylko niektóre – zostaw, by nic nie zmieniać.</string>
+    <string name="bulk_tags_new">Nowy tag</string>
+    <string name="bulk_quantity_label">Nowa ilość</string>
+    <string name="bulk_archive_text">Zarchiwizowane obiekty znikną z list, wyszukiwania i drzewa lokalizacji. Przywrócisz je w Lokalizacje → Archiwum.</string>
+    <string name="maintenance_title">Konserwacja</string>
+    <string name="maintenance_scheduled_all">Zaplanowane w tej kolekcji</string>
+    <string name="maintenance_add">Dodaj wpis</string>
+    <string name="maintenance_edit">Edytuj wpis</string>
+    <string name="maintenance_name">Co zrobiono / co zrobić</string>
+    <string name="maintenance_name_hint">np. wymiana filtra, przegląd</string>
+    <string name="maintenance_scheduled">Termin</string>
+    <string name="maintenance_completed">Wykonano</string>
+    <string name="maintenance_need_date">Podaj termin, datę wykonania albo obie.</string>
+    <string name="maintenance_cost">Koszt</string>
+    <string name="maintenance_notes">Notatki</string>
+    <string name="maintenance_delete">Usuń wpis</string>
+    <string name="maintenance_delete_title">Usunąć „%1$s”?</string>
+    <string name="maintenance_deleted">Usunięto wpis</string>
+    <string name="maintenance_saved">Zapisano</string>
+    <string name="maintenance_marked_done">Oznaczono jako wykonane</string>
+    <string name="maintenance_mark_done">Wykonane</string>
+    <string name="maintenance_done_title">„%1$s” – wykonane?</string>
+    <string name="maintenance_done_text">Wpis dostanie dzisiejszą datę i trafi do historii.</string>
+    <string name="maintenance_next">Zaplanuj kolejny raz</string>
+    <string name="maintenance_next_none">Nie</string>
+    <string name="maintenance_next_year">Za rok</string>
+    <string name="maintenance_next_on">Następny: %1$s</string>
+    <string name="maintenance_group_open">Do zrobienia</string>
+    <string name="maintenance_group_done">Historia</string>
+    <string name="maintenance_empty_title">Brak wpisów</string>
+    <string name="maintenance_empty_body">Zapisuj przeglądy, serwis i wymiany – albo zaplanuj następny termin, a aplikacja przypomni o nim nad listą przedmiotów.</string>
+    <string name="maintenance_none_scheduled">Nic nie zaplanowano</string>
+    <string name="maintenance_none_scheduled_body">Tu pojawią się zaplanowane terminy ze wszystkich przedmiotów. Dodasz je w szczegółach przedmiotu → Konserwacja.</string>
+    <string name="maintenance_server_reminders">Wskazówka: serwer HomeBox może też wysłać przypomnienie w dniu terminu przez powiadomienia (Administracja → Powiadomienia).</string>
+    <string name="maintenance_none_short">Brak wpisów – dotknij, aby dodać</string>
+    <string name="maintenance_nothing_planned">Nic nie zaplanowano</string>
+    <string name="maintenance_last">Ostatnio: %1$s, %2$s</string>
+    <string name="maintenance_status_overdue">Po terminie</string>
+    <string name="maintenance_status_soon">Wkrótce</string>
+    <string name="maintenance_status_planned">Zaplanowane</string>
+    <string name="maintenance_status_done">Wykonane</string>
+    <string name="value_title">Wartość inwentarza</string>
+    <string name="value_top_locations">Najcenniejsze miejsca</string>
+    <string name="value_expand">Pokaż miejsca</string>
+    <string name="value_collapse">Ukryj miejsca</string>
+    <string name="settings_features">Funkcje</string>
+    <string name="settings_value_summary">Wartość inwentarza</string>
+    <string name="settings_value_summary_hint">Karta nad listą przedmiotów z łączną wartością i najcenniejszymi miejscami. Liczona w telefonie z cen zakupu.</string>
+    <string name="settings_maintenance">Konserwacja</string>
+    <string name="settings_maintenance_hint">Dziennik przeglądów w szczegółach przedmiotu i przypomnienie nad listą, gdy zbliża się termin. Wymaga połączenia.</string>
+    <string name="settings_maintenance_open">Zaplanowana konserwacja</string>
+    <string name="settings_background_sync">Wysyłaj w tle</string>
+    <string name="settings_background_sync_on">Zmiany wyślą się także przy zamkniętej aplikacji (Android uruchomi to, gdy pojawi się sieć).</string>
+    <string name="settings_background_sync_off">Zmiany wysyłają się tylko przy otwartej aplikacji. Nic nie działa w tle.</string>
+    <plurals name="bulk_done">
+        <item quantity="one">Zmieniono %1$d obiekt</item>
+        <item quantity="few">Zmieniono %1$d obiekty</item>
+        <item quantity="many">Zmieniono %1$d obiektów</item>
+        <item quantity="other">Zmieniono %1$d obiektu</item>
+    </plurals>
+    <plurals name="bulk_done_queued">
+        <item quantity="one">Brak połączenia – zapisano %1$d obiekt w telefonie, wyśle się sam</item>
+        <item quantity="few">Brak połączenia – zapisano %1$d obiekty w telefonie, wyślą się same</item>
+        <item quantity="many">Brak połączenia – zapisano %1$d obiektów w telefonie, wyślą się same</item>
+        <item quantity="other">Brak połączenia – zapisano %1$d obiektu w telefonie, wyślą się same</item>
+    </plurals>
+    <plurals name="bulk_tags_title">
+        <item quantity="one">Tagi %1$d obiektu</item>
+        <item quantity="few">Tagi %1$d obiektów</item>
+        <item quantity="many">Tagi %1$d obiektów</item>
+        <item quantity="other">Tagi %1$d obiektu</item>
+    </plurals>
+    <plurals name="bulk_quantity_title">
+        <item quantity="one">Ilość dla %1$d obiektu</item>
+        <item quantity="few">Ilość dla %1$d obiektów</item>
+        <item quantity="many">Ilość dla %1$d obiektów</item>
+        <item quantity="other">Ilość dla %1$d obiektu</item>
+    </plurals>
+    <plurals name="bulk_archive_title">
+        <item quantity="one">Zarchiwizować %1$d obiekt?</item>
+        <item quantity="few">Zarchiwizować %1$d obiekty?</item>
+        <item quantity="many">Zarchiwizować %1$d obiektów?</item>
+        <item quantity="other">Zarchiwizować %1$d obiektu?</item>
+    </plurals>
+    <plurals name="maintenance_overdue">
+        <item quantity="one">%1$d po terminie</item>
+        <item quantity="few">%1$d po terminie</item>
+        <item quantity="many">%1$d po terminie</item>
+        <item quantity="other">%1$d po terminie</item>
+    </plurals>
+    <plurals name="maintenance_soon">
+        <item quantity="one">%1$d w ciągu 7 dni</item>
+        <item quantity="few">%1$d w ciągu 7 dni</item>
+        <item quantity="many">%1$d w ciągu 7 dni</item>
+        <item quantity="other">%1$d w ciągu 7 dni</item>
+    </plurals>
+    <plurals name="maintenance_next_months">
+        <item quantity="one">Za %1$d miesiąc</item>
+        <item quantity="few">Za %1$d miesiące</item>
+        <item quantity="many">Za %1$d miesięcy</item>
+        <item quantity="other">Za %1$d miesiąca</item>
+    </plurals>
+    <plurals name="value_items">
+        <item quantity="one">%1$d przedmiot</item>
+        <item quantity="few">%1$d przedmioty</item>
+        <item quantity="many">%1$d przedmiotów</item>
+        <item quantity="other">%1$d przedmiotu</item>
+    </plurals>
+    <plurals name="value_priced">
+        <item quantity="one">%1$d z ceną</item>
+        <item quantity="few">%1$d z ceną</item>
+        <item quantity="many">%1$d z ceną</item>
+        <item quantity="other">%1$d z ceną</item>
+    </plurals>
+    <string name="login_method_password">Hasło</string>
+    <string name="login_method_api_key">Klucz API</string>
+    <string name="login_api_key">Klucz API</string>
+    <string name="login_api_key_hint">Utworzysz go na stronie HomeBoxa w profilu (Klucze API) albo w tej aplikacji: Administracja → Konto. Klucz jest zapisany w telefonie w postaci zaszyfrowanej i działa, dopóki nie wygaśnie albo go nie usuniesz.</string>
+    <string name="login_bad_api_key">Nieprawidłowy albo wygasły klucz API.</string>
+    <string name="error_api_key_expired">Klucz API wygasł albo został usunięty. Zaloguj się ponownie.</string>
+    <string name="settings_api_key_session">Zalogowano kluczem API. Wylogowanie usuwa klucz z telefonu, ale nie z serwera – unieważnisz go w Administracja → Konto → Klucze API.</string>
 </resources>

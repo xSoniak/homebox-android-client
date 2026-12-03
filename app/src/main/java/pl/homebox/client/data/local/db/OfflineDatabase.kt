@@ -1,5 +1,6 @@
 package pl.homebox.client.data.local.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -12,6 +13,8 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /*
@@ -40,6 +43,9 @@ data class EntityRow(
     val localOnly: Boolean = false,
     /** Ma zmiany, które czekają na wysłanie. */
     val pending: Boolean = false,
+    /** Cena zakupu (za sztukę) – do podsumowania wartości. */
+    @ColumnInfo(defaultValue = "0")
+    val purchasePrice: Double = 0.0,
 ) {
     val tagIdList: List<String> get() = tagIds.split(',').filter { it.isNotBlank() }
 }
@@ -190,7 +196,7 @@ interface PendingOpDao {
 
 @Database(
     entities = [EntityRow::class, DetailRow::class, KeyValueRow::class, PendingOpRow::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class OfflineDatabase : RoomDatabase() {
@@ -198,4 +204,16 @@ abstract class OfflineDatabase : RoomDatabase() {
     abstract fun details(): DetailDao
     abstract fun keyValues(): KeyValueDao
     abstract fun pendingOps(): PendingOpDao
+
+    companion object {
+        /**
+         * 1 → 2: cena zakupu w kopii encji. Migracja zamiast kasowania bazy – inaczej
+         * aktualizacja aplikacji wyrzuciłaby zmiany czekające w kolejce offline.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE entities ADD COLUMN purchasePrice REAL NOT NULL DEFAULT 0")
+            }
+        }
+    }
 }

@@ -18,6 +18,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.homebox.client.ui.offline.OfflinePill
 import pl.homebox.client.ui.components.AskLocalNetworkOnStart
+import pl.homebox.client.ui.maintenance.MaintenanceScreen
 import pl.homebox.client.ui.move.LocalMoveMode
 import pl.homebox.client.ui.move.MoveBanner
 import pl.homebox.client.ui.move.MoveMode
@@ -172,6 +173,7 @@ fun MainScaffold() {
                     pendingSearch = pendingSearch,
                     onPendingSearchHandled = { pendingSearch = null },
                     onStartMove = startMove,
+                    onOpenMaintenance = { navController.navigate(MaintenanceRoute()) },
                 )
             }
             composable<ScannerRoute> {
@@ -190,7 +192,10 @@ fun MainScaffold() {
                 )
             }
             composable<SettingsRoute> {
-                SettingsScreen(onOpenAdmin = { navController.navigate(AdminRoute) })
+                SettingsScreen(
+                    onOpenAdmin = { navController.navigate(AdminRoute) },
+                    onOpenMaintenance = { navController.navigate(MaintenanceRoute()) },
+                )
             }
             composable<AdminRoute> {
                 AdminHomeScreen(
@@ -220,6 +225,13 @@ fun MainScaffold() {
                         navController.navigate(EntityEditRoute(parentId = parentId, location = location))
                     },
                     onStartMove = startMove,
+                    onOpenMaintenance = { id, name -> navController.navigate(MaintenanceRoute(entityId = id, name = name)) },
+                )
+            }
+            composable<MaintenanceRoute> {
+                MaintenanceScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenEntity = openEntity,
                 )
             }
             composable<EntityEditRoute> {

@@ -13,6 +13,8 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 - **Two server addresses with automatic failover** – e.g. a LAN address and a public one.
   The app falls back to the second address when the first one does not respond and goes back
   to the primary one after a network change. Addresses are edited in the app, not hard-coded.
+- **Sign in with e-mail and password or with an API key** (a separate option on the login screen) – handy for
+  accounts that use single sign-on and have no password.
 - **Items** – search, filters (location incl. nested boxes, tags with any/all matching), sorting, infinite scrolling.
 - **Locations** – tree of rooms and boxes with item counts, search ignoring diacritics.
 - **Details** – photos (zoom, set main photo, delete), description, quantity stepper, tags,
@@ -20,15 +22,24 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 - **Add, edit, delete** items, boxes and locations; **“Add here”** button inside a box or room;
   **“Save and add next”** for cataloguing a whole box quickly.
 - **Photos** from the camera or the gallery, resized and rotated (EXIF) before upload.
-- **QR label scanner** (CameraX + ML Kit, on-device) – opens the item or location from a HomeBox label;
+- **QR label scanner** (CameraX + ZXing, on-device) – opens the item or location from a HomeBox label;
   manual asset number entry; flashlight.
 - **Offline mode** – a full copy of your HomeBox is kept on the phone. Without a connection you can browse,
   search, scan and also **add, edit and delete**: changes go to a queue and are sent automatically when
   the server is reachable again. Objects created offline get temporary IDs that are remapped after upload,
   so you can create a new box offline and immediately put items into it. Edits are merged with the current
   server state (three-way merge), so only the fields you changed are overwritten.
-- **Select several items** (long press) – move them all to another box or room in one go, or print their labels.
-  Moving works like a file manager: pick *Move*, browse to the target in the Locations tab and tap **Move here** at the top.
+- **Select several items** (long press) – move them all to another box or room in one go, add or remove **tags**
+  (tri-state: tags only some of them have stay untouched), set the **quantity**, **archive** them or print their labels.
+  Bulk changes also work offline. Moving works like a file manager: pick *Move*, browse to the target in the
+  Locations tab and tap **Move here** at the top.
+- **Maintenance log** – services, inspections and replacements per item (done or planned, cost, notes), shown in
+  the item details. Marking a planned entry as done can schedule the next one (in 1/3/6/12 months). Overdue and
+  upcoming maintenance shows as a card above the item list; a separate screen lists everything planned in the
+  collection. Can be turned off in Settings → Features.
+- **Inventory value** (optional, off by default) – a card above the item list with the total value
+  (purchase price × quantity, same as the HomeBox server) and the most valuable places including nested boxes;
+  computed on the phone, so it also works offline.
 - **Printable QR labels** (PDF) – a single label from the ⋮ menu or a whole sheet for the selected items:
   plain A4 paper with mixed label sizes (50 × 25 mm up to 148 × 105 mm, cut lines), A4 sticker sheets
   (40 × 52.5 × 29.7 mm, 24 × 70 × 37 mm, 8 × 105 × 74 mm) or label printers (62 × 29 mm, 50 × 30 mm);
@@ -38,6 +49,8 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 - **Archive** tab in Locations – browse archived objects and restore them (with undo); archive/restore from the ⋮ menu.
 - **Documents** – add PDF manuals, receipts and warranties from the phone, open and delete them.
 - **Background sync** – changes made offline are sent automatically when the network returns, even if the app is closed.
+  Can be turned off (Settings → Offline mode → *Send in the background*): then nothing runs in the background and
+  the queue is sent only while the app is open.
 - **Accounts and invitations** – create an account in the app (with an invitation code even when registration is
   disabled on the server), invite people with a code, link or QR code, join another collection with a code.
 - **Collections** – switch between HomeBox collections (e.g. a second house), create new ones or delete them
@@ -66,7 +79,8 @@ Download an APK from [Releases](../../releases) or build it yourself (below).
 | `app-universal-release.apk` | if the phone reports “app not compatible”, and for old 32-bit phones |
 | `app-x86_64-release.apk` | emulator |
 
-The APK is split per CPU architecture because the barcode scanner ships a native library for each one.
+With the default ZXing scanner all files are about 4 MB and work the same – the split matters only for the
+optional ML Kit scanner (below), which ships a native library for each CPU architecture.
 
 ## Building
 
@@ -93,6 +107,20 @@ To sign with your own key, copy `keystore.properties.example` to `keystore.prope
 or set the environment variables `HOMEBOX_KEYSTORE_FILE`, `HOMEBOX_KEYSTORE_PASSWORD`,
 `HOMEBOX_KEY_ALIAS`, `HOMEBOX_KEY_PASSWORD`. Both the properties file and key stores are git-ignored.
 
+### Barcode scanner engine
+
+The app is 100% free software by default: the scanner uses [ZXing](https://github.com/zxing/zxing) (Apache-2.0).
+Google ML Kit (proprietary, bundled model; somewhat better with poor light, small or distant codes) can be
+switched back with one line in `gradle.properties`:
+
+```properties
+homebox.scanner=mlkit   # default: zxing
+```
+
+or for a single build: `./gradlew assembleRelease -Phomebox.scanner=mlkit`. The engine code lives in
+`app/src/scannerZxing` and `app/src/scannerMlkit` (both implement `BarcodeEngine`); ML Kit dependencies and
+ProGuard rules (`app/proguard-mlkit.pro`) are only included when it is selected.
+
 > Keep your key safe: an update can only be installed over an app signed with the same key.
 
 ## First launch
@@ -103,13 +131,16 @@ or set the environment variables `HOMEBOX_KEYSTORE_FILE`, `HOMEBOX_KEYSTORE_PASS
 
 1. **Main address** – usually the LAN address, e.g. `http://192.168.1.10:3100`.
 2. **Backup address** (optional) – the public one, e.g. `https://box.example.com`.
-3. **Test connection**, then sign in with your HomeBox e-mail and password.
+3. **Test connection**, then sign in with your HomeBox e-mail and password – or switch to **API key** and paste
+   a key created on the HomeBox website (profile → API keys) or in Administration → Account. A key cannot be
+   refreshed: when it expires or is deleted, the app signs out and asks for a new one. Signing out removes the key
+   from the phone only – revoke it on the server if you no longer need it.
 
 `http://` is added automatically for IP addresses and `https://` for domains; suffixes like `/api/v1` are removed.
 
 ## Security and privacy
 
-- The session token (and, optionally, the password for automatic re-login) is encrypted with an
+- The session token or API key (and, optionally, the password for automatic re-login) is encrypted with an
   AES-256 key stored in the **Android Keystore**.
 - Plain HTTP is allowed (for LAN servers); the app warns when a non-local address uses `http://`.
 - Barcode recognition runs on the device; camera images are never sent anywhere.
@@ -121,7 +152,7 @@ or set the environment variables `HOMEBOX_KEYSTORE_FILE`, `HOMEBOX_KEYSTORE_PASS
 - **UI:** Jetpack Compose, Material 3, Navigation Compose (type-safe), Haze (glass bar).
 - **DI:** Hilt. **Network:** Retrofit + OkHttp + kotlinx.serialization, Coil 3 for images.
 - **Offline:** Room (entity snapshot, details, pending-changes queue), `SyncManager`, `NetworkStatus`.
-- **Scanner:** CameraX + ML Kit barcode scanning (bundled model).
+- **Scanner:** CameraX + ZXing (default, open source) or ML Kit – chosen at build time, see *Barcode scanner engine*.
 
 ```
 app/src/main/java/pl/homebox/client/

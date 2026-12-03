@@ -1,5 +1,13 @@
 import java.util.Properties
 
+// Silnik skanera kodów (gradle.properties: homebox.scanner, albo -Phomebox.scanner=… przy budowaniu):
+//  - zxing (domyślnie) – ZXing, w pełni otwarte oprogramowanie (Apache-2.0),
+//  - mlkit             – Google ML Kit (zamknięta biblioteka Google; lepiej czyta trudne kody).
+val scannerEngine = providers.gradleProperty("homebox.scanner").getOrElse("zxing")
+require(scannerEngine == "zxing" || scannerEngine == "mlkit") {
+    "homebox.scanner musi mieć wartość zxing albo mlkit (jest: $scannerEngine)"
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -67,8 +75,21 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (scannerEngine == "mlkit") proguardFiles("proguard-mlkit.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+    }
+
+    // Kod wybranego silnika skanera: src/scannerZxing albo src/scannerMlkit.
+    sourceSets.getByName("main") {
+        val dir = "src/scanner${scannerEngine.replaceFirstChar { it.uppercase() }}/java"
+        java.directories += dir
+        kotlin.directories += dir
+    }
+    sourceSets.getByName("test") {
+        val dir = "src/testScanner${scannerEngine.replaceFirstChar { it.uppercase() }}/java"
+        java.directories += dir
+        kotlin.directories += dir
     }
 
     compileOptions {
@@ -136,13 +157,15 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.androidx.exifinterface)
 
-    // Skaner kodów QR: CameraX + ML Kit (model wbudowany – działa też bez Usług Google Play).
+    // Skaner kodów QR: CameraX + wybrany silnik (ZXing albo ML Kit z wbudowanym modelem).
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
-    implementation(libs.androidx.camera.mlkit.vision)
-    implementation(libs.mlkit.barcode.scanning)
-    // Generowanie kodów QR na etykietach do druku (czysta Java, bez sieci).
+    if (scannerEngine == "mlkit") {
+        implementation(libs.androidx.camera.mlkit.vision)
+        implementation(libs.mlkit.barcode.scanning)
+    }
+    // ZXing: generowanie kodów QR (etykiety, zaproszenia) i – w wariancie zxing – ich odczyt.
     implementation(libs.zxing.core)
     // Wysyłanie kolejki offline w tle (także przy zamkniętej aplikacji).
     implementation(libs.androidx.work.runtime)

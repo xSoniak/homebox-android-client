@@ -20,6 +20,10 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Unarchive
 import pl.homebox.client.ui.components.SelectionTopBar
+import pl.homebox.client.ui.bulk.BulkAction
+import pl.homebox.client.ui.bulk.BulkEditDialog
+import pl.homebox.client.ui.maintenance.MaintenanceSection
+import pl.homebox.client.util.formatMoney
 import pl.homebox.client.ui.labels.LabelSheet
 import pl.homebox.client.ui.move.LocalMoveMode
 import pl.homebox.client.ui.move.MoveHereBar
@@ -133,11 +137,13 @@ fun EntityDetailScreen(
     onEdit: (id: String) -> Unit,
     onAddInside: (parentId: String, location: Boolean) -> Unit,
     onStartMove: (List<String>) -> Unit = {},
+    onOpenMaintenance: (id: String, name: String) -> Unit = { _, _ -> },
     viewModel: EntityDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val moveMode = LocalMoveMode.current
     var labelIds by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var bulk by remember { mutableStateOf<Pair<List<String>, BulkAction>?>(null) }
     val selecting = state.selecting || state.selected.isNotEmpty()
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -185,6 +191,7 @@ fun EntityDetailScreen(
                         onStartMove(ids)
                     },
                     onLabels = { labelIds = state.selected.toList() },
+                    onBulk = { bulk = state.selected.toList() to it },
                 )
             } else Column {
             TopAppBar(
@@ -316,6 +323,9 @@ fun EntityDetailScreen(
                     onAddDocument = { documentPicker.launch(arrayOf("application/pdf")) },
                     onDeleteDocument = { deleteDocument = it },
                     uploadingDocument = state.uploadingDocument,
+                    onOpenMaintenance = { onOpenMaintenance(data.entity.id, data.entity.name) },
+                    maintenance = state.maintenance,
+                    currency = state.currency,
                     selection = ChildSelection(
                         active = selecting,
                         onStart = viewModel::startSelection,
@@ -333,6 +343,19 @@ fun EntityDetailScreen(
 
     labelIds?.let { ids ->
         LabelSheet(ids = ids, onDismiss = { labelIds = null })
+    }
+
+    bulk?.let { (ids, action) ->
+        BulkEditDialog(
+            ids = ids,
+            action = action,
+            onDismiss = { bulk = null },
+            onDone = {
+                bulk = null
+                viewModel.clearSelection()
+                viewModel.showMessage(it)
+            },
+        )
     }
 
     pickedDocument?.let { uriText ->
@@ -407,6 +430,9 @@ private fun DetailContent(
     onAddDocument: () -> Unit,
     onDeleteDocument: (Attachment) -> Unit,
     uploadingDocument: Boolean,
+    onOpenMaintenance: () -> Unit,
+    maintenance: MaintenancePreview?,
+    currency: String?,
     selection: ChildSelection,
 ) {
     val entity = data.entity
@@ -438,7 +464,7 @@ private fun DetailContent(
                     Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    InfoSections(data, onOpenEntity, onShowItemsIn, onQuantityDelta, docs, selection)
+                    InfoSections(data, onOpenEntity, onShowItemsIn, onQuantityDelta, docs, maintenance, onOpenMaintenance, currency, selection)
                 }
             }
         } else {
@@ -452,7 +478,7 @@ private fun DetailContent(
                     AddPhotosCard(picker)
                 }
                 upload?.let { (done, total) -> UploadProgressCard(done, total) }
-                InfoSections(data, onOpenEntity, onShowItemsIn, onQuantityDelta, docs, selection)
+                InfoSections(data, onOpenEntity, onShowItemsIn, onQuantityDelta, docs, maintenance, onOpenMaintenance, currency, selection)
             }
         }
     }
@@ -465,6 +491,9 @@ private fun ColumnScope.InfoSections(
     onShowItemsIn: (String, String) -> Unit,
     onQuantityDelta: (Int) -> Unit,
     docs: DocumentActions,
+    maintenance: MaintenancePreview?,
+    onOpenMaintenance: () -> Unit,
+    currency: String?,
     selection: ChildSelection,
 ) {
     val entity = data.entity
@@ -528,7 +557,7 @@ private fun ColumnScope.InfoSections(
         SectionCard(str(R.string.detail_purchase)) {
             InfoRow(str(R.string.detail_purchase_date), entity.purchaseDate?.take(10))
             InfoRow(str(R.string.detail_shop), entity.purchaseFrom)
-            if (entity.purchasePrice > 0) InfoRow(str(R.string.detail_price), "%.2f".format(entity.purchasePrice))
+            if (entity.purchasePrice > 0) InfoRow(str(R.string.detail_price), formatMoney(entity.purchasePrice, currency))
             InfoRow(str(R.string.detail_warranty_until), if (entity.lifetimeWarranty) str(R.string.detail_lifetime) else entity.warrantyExpires?.take(10))
             InfoRow(str(R.string.detail_warranty_details), entity.warrantyDetails)
         }
@@ -537,6 +566,8 @@ private fun ColumnScope.InfoSections(
     entity.notes?.let { notes ->
         SectionCard(str(R.string.detail_notes)) { Text(notes, style = MaterialTheme.typography.bodyMedium) }
     }
+
+    maintenance?.let { MaintenanceSection(it, onOpenMaintenance) }
 
     if (entity.documents.isNotEmpty() || docs.onAdd != null) {
         SectionCard(str(R.string.detail_attachments)) {

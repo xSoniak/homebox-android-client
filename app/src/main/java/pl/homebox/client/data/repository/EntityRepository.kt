@@ -45,6 +45,7 @@ import pl.homebox.client.domain.model.ItemQuery
 import pl.homebox.client.domain.model.PathItem
 import pl.homebox.client.domain.model.ScanTarget
 import pl.homebox.client.domain.model.Tag
+import pl.homebox.client.domain.model.TagChange
 import pl.homebox.client.domain.model.TreeNode
 import pl.homebox.client.domain.model.containerIdsInSubtree
 import pl.homebox.client.domain.model.findNode
@@ -482,6 +483,99 @@ class EntityRepository @Inject constructor(
         return WriteResult.QUEUED
     }
 
+    // ------------------------------------------------------------------ zmiany hurtem
+
+    /** Aktualne tagi zaznaczonych obiektów (do okna „Tagi” przy zaznaczeniu). */
+    suspend fun tagIdsOf(ids: List<String>): Map<String, Set<String>> {
+        val realIds = ids.map { store.resolveId(it) }.distinct()
+        val cached = store.tagIdsOf(realIds)
+        if (!network.isOnline || realIds.size > FRESH_TAGS_LIMIT) return cached
+        // Z połączeniem – świeże dane (ktoś mógł zmienić tagi w przeglądarce).
+        return coroutineScope {
+            realIds.map { id ->
+                async {
+                    val fresh = if (LocalIds.isLocal(id)) null else runCatching { api.entity(id).tags.map { it.id }.toSet() }.getOrNull()
+                    id to (fresh ?: cached[id].orEmpty())
+                }
+            }.map { it.await() }.toMap()
+        }
+    }
+
+    /** Dopisuje/zdejmuje tagi kilku obiektom; pozostałe tagi każdego obiektu zostają. */
+    suspend fun changeTags(ids: List<String>, change: TagChange): WriteResult {
+        if (change.isEmpty) return WriteResult.SAVED
+        return writeMany(
+            ids = ids,
+            extraRefs = change.add + change.remove,
+            remote = { remoteChangeTags(it, change) },
+            local = { id, pending -> store.applyTags(id, change, pending) },
+            queue = { queued -> OfflineOp.Tags(queued, change.add, change.remove) to str(R.string.queue_tags, plural(R.plurals.objects_count, queued.size)) },
+        )
+    }
+
+    /** Ta sama ilość dla kilku obiektów. */
+    suspend fun setQuantities(ids: List<String>, quantity: Double): WriteResult = writeMany(
+        ids = ids,
+        remote = { remoteSetQuantity(it, quantity) },
+        local = { id, pending -> store.applyQuantity(id, quantity, pending) },
+        queue = { queued -> OfflineOp.QuantityMany(queued, quantity) to str(R.string.queue_quantity, plural(R.plurals.objects_count, queued.size), quantity.formatPlain()) },
+    )
+
+    /** Archiwizuje (albo przywraca) kilka obiektów. */
+    suspend fun setArchivedMany(ids: List<String>, archived: Boolean): WriteResult = writeMany(
+        ids = ids,
+        remote = { remoteSetArchived(it, archived) },
+        local = { id, pending -> store.applyArchived(id, archived, pending) },
+        queue = { queued ->
+            OfflineOp.ArchiveMany(queued, archived) to
+                str(if (archived) R.string.queue_archive else R.string.queue_restore, plural(R.plurals.objects_count, queued.size))
+        },
+    )
+
+    /**
+     * Wspólny przebieg zmian hurtem: z połączeniem – obiekt po obiekcie od razu na serwerze;
+     * gdy sieć zniknie w trakcie (albo jej nie ma), reszta trafia do kolejki jako jedna zmiana.
+     * Obiekt usunięty w międzyczasie na serwerze (404) jest pomijany.
+     */
+    private suspend fun writeMany(
+        ids: List<String>,
+        extraRefs: Collection<String> = emptyList(),
+        remote: suspend (String) -> Unit,
+        local: suspend (id: String, pending: Boolean) -> Unit,
+        queue: (List<String>) -> Pair<OfflineOp, String>,
+    ): WriteResult {
+        val targets = ids.map { store.resolveId(it) }.distinct()
+        if (targets.isEmpty()) return WriteResult.SAVED
+        val refs = extraRefs.map { store.resolveId(it) }
+        val queued = mutableListOf<String>()
+        try {
+            var direct = canWriteDirectly(targets + refs)
+            for (id in targets) {
+                if (direct) {
+                    try {
+                        remote(id)
+                        local(id, false)
+                        continue
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        if (e is retrofit2.HttpException && e.code() == 404) continue
+                        if (!e.isNotDelivered()) throw e
+                        direct = false
+                    }
+                }
+                queued += id
+            }
+            if (queued.isNotEmpty()) {
+                queued.forEach { local(it, true) }
+                val (op, label) = queue(queued)
+                store.enqueue(op, label)
+            }
+        } finally {
+            notifyChanged()
+        }
+        return if (queued.isEmpty()) WriteResult.SAVED else WriteResult.QUEUED
+    }
+
     /** Zarchiwizowane obiekty (z kopii w telefonu – odświeżanej razem z drzewem lokalizacji). */
     suspend fun getArchived(): List<EntitySummary> = store.archived()
 
@@ -604,6 +698,14 @@ class EntityRepository @Inject constructor(
         api.patchEntity(id, EntityPatchDto(id = id, quantity = quantity))
     }
 
+    /** Tagi z aktualnego stanu serwera + zmiana (PATCH tagIds = pełna nowa lista). */
+    suspend fun remoteChangeTags(id: String, change: TagChange) {
+        val current = api.entity(id).tags.map { it.id }
+        val updated = change.applyTo(current)
+        if (updated.toSet() == current.toSet()) return
+        api.patchEntity(id, EntityPatchDto(id = id, tagIds = updated))
+    }
+
     suspend fun remoteDelete(id: String, moveChildrenTo: String?, moveChildren: Boolean) {
         if (moveChildren) {
             val children = api.entities(parentIds = listOf(id), pageSize = CHILDREN_LIMIT).items +
@@ -643,6 +745,8 @@ class EntityRepository @Inject constructor(
     private companion object {
         const val CHILDREN_LIMIT = 500
         const val SNAPSHOT_PAGE = 1000
+        /** Do tylu zaznaczonych obiektów okno tagów pobiera ich świeży stan z serwera. */
+        const val FRESH_TAGS_LIMIT = 60
     }
 }
 

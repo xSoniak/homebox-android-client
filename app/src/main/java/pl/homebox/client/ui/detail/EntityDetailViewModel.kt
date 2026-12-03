@@ -21,6 +21,12 @@ import kotlinx.coroutines.launch
 import android.net.Uri
 import pl.homebox.client.data.repository.AttachmentRepository
 import pl.homebox.client.data.repository.EntityRepository
+import pl.homebox.client.data.repository.MaintenanceRepository
+import pl.homebox.client.data.repository.OverviewRepository
+import pl.homebox.client.data.local.SettingsRepository
+import pl.homebox.client.data.offline.LocalIds
+import pl.homebox.client.domain.model.MaintenanceEntry
+import kotlinx.coroutines.flow.first
 import pl.homebox.client.domain.model.Attachment
 import pl.homebox.client.domain.model.AttachmentType
 import pl.homebox.client.data.repository.EntityWithPath
@@ -52,7 +58,14 @@ data class EntityDetailUiState(
     val isArchiving: Boolean = false,
     /** Ile obiektów leży w środku na wszystkich poziomach (do okna usuwania); null = jeszcze nie policzono. */
     val contentsCount: Int? = null,
+    /** Skrót dziennika konserwacji; null = sekcja ukryta (wyłączona, lokalizacja albo brak połączenia). */
+    val maintenance: MaintenancePreview? = null,
+    /** Waluta kolekcji (do ceny zakupu). */
+    val currency: String? = null,
 )
+
+/** Najbliższy termin i ostatnio wykonana konserwacja. */
+data class MaintenancePreview(val next: MaintenanceEntry?, val last: MaintenanceEntry?, val count: Int)
 
 /** Co zrobić z zawartością usuwanego pudełka/lokalizacji. */
 enum class DeleteMode { MOVE_UP, LEAVE, WITH_CONTENTS }
@@ -67,6 +80,9 @@ class EntityDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: EntityRepository,
     private val attachments: AttachmentRepository,
+    private val maintenance: MaintenanceRepository,
+    private val settings: SettingsRepository,
+    private val overview: OverviewRepository,
 ) : ViewModel() {
 
     val entityId: String = savedStateHandle.toRoute<EntityDetailRoute>().id
@@ -82,9 +98,36 @@ class EntityDetailViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch { _state.update { it.copy(currency = overview.currency()) } }
         // Po każdej zmianie w aplikacji (edycja, dodanie, usunięcie) – wczytaj ponownie.
         viewModelScope.launch {
             repository.changes.drop(1).collect { if (!deleted) load(silent = true) }
+        }
+        viewModelScope.launch {
+            maintenance.changes.drop(1).collect { if (!deleted) loadMaintenance() }
+        }
+    }
+
+    private var maintenanceJob: Job? = null
+
+    /** Skrót konserwacji – osobne zapytanie, nie opóźnia wyświetlenia szczegółów. */
+    private fun loadMaintenance() {
+        val entity = _state.value.data?.entity ?: return
+        maintenanceJob?.cancel()
+        maintenanceJob = viewModelScope.launch {
+            val enabled = settings.showMaintenance.first()
+            val preview = if (!enabled || entity.isLocation || LocalIds.isLocal(entity.id)) {
+                null
+            } else {
+                runCatching { maintenance.entriesOf(entity.id) }.getOrNull()?.let { entries ->
+                    MaintenancePreview(
+                        next = entries.filter { it.completed == null }.minByOrNull { it.scheduled ?: java.time.LocalDate.MAX },
+                        last = entries.filter { it.completed != null }.maxByOrNull { it.completed!! },
+                        count = entries.size,
+                    )
+                }
+            }
+            _state.update { it.copy(maintenance = preview) }
         }
     }
 
@@ -96,6 +139,7 @@ class EntityDetailViewModel @Inject constructor(
             try {
                 val result = repository.getEntity(entityId)
                 _state.update { it.copy(data = result, isLoading = false, isRefreshing = false) }
+                loadMaintenance()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 // Usunięty w międzyczasie (np. razem z pudełkiem) – nie pokazujemy starych danych.
@@ -173,6 +217,8 @@ class EntityDetailViewModel @Inject constructor(
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
+
+    fun showMessage(text: String) = _state.update { it.copy(message = text) }
 
     // ------------------------------------------------------------------ zaznaczanie, przenoszenie, archiwum
 

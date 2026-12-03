@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+- **Fully open source:** the QR/barcode scanner now uses ZXing (Apache-2.0) instead of Google ML Kit, so the app
+  contains no proprietary libraries. APKs shrink from ~10–26 MB to ~4 MB. Recognized codes are unchanged
+  (QR, Data Matrix, Code 128, EAN-13, EAN-8, UPC-A), including barcodes held sideways and inverted QR codes.
+- ML Kit can be switched back at build time with `homebox.scanner=mlkit` in `gradle.properties` (see README).
+- **Bulk edit** for selected items (⋮ menu in selection mode, on the item list and inside a box): add/remove **tags**
+  (tri-state – tags only some items have stay untouched; a new tag can be created on the spot), set the **quantity**,
+  **archive**. Works offline – the change is queued as one entry and sent object by object (progress is saved,
+  objects deleted meanwhile are skipped).
+- **Maintenance log** per item (HomeBox maintenance API): done and planned entries with date, cost and notes; add,
+  edit, delete; “Done” can schedule the next one in 1/3/6/12 months. A card above the item list shows overdue and
+  upcoming (7 days) maintenance and opens the list of everything planned in the collection.
+- **Inventory value** card above the item list (Settings → Features, off by default): total value, items with a
+  price and the most valuable places including nested boxes. Computed on the phone from the offline copy (purchase
+  price is now stored there – database migration keeps queued offline changes).
+- **“Send in the background”** switch (Settings → Offline mode, on by default). When off, nothing runs in the
+  background: no WorkManager job, and the queue is sent only while the app is on screen.
+- **Sign in with an API key** – a separate “Password / API key” option on the login screen (useful for SSO accounts
+  without a password). The key is stored encrypted, is never “refreshed” or logged out on the server, and an
+  expired or deleted key signs the app out with a clear message. Administration unlock accepts the password or the
+  same key. The login screen remembers the last used method.
+- Purchase price in item details is shown in the collection's currency.
+
 ## 0.6.1
 - Administration → Collection → “New invitation” now also shows the invitation link and its QR code (like the
   invitation from Locations), so another person can scan it with the app's scanner and join the collection.

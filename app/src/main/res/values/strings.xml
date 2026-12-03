@@ -144,7 +144,7 @@
     <string name="admin_types_sub">Location, Item, Box…</string>
     <string name="admin_unlock">Unlock</string>
     <string name="admin_unlock_note">Unlocking lasts 10 minutes from the last action and ends when you leave the app for longer.</string>
-    <string name="admin_unlock_text">Administration changes the HomeBox server settings. For security, enter your account password again.</string>
+    <string name="admin_unlock_text">Administration changes the HomeBox server settings. For security, enter your account password again (if you signed in with an API key, you can enter that key).</string>
     <string name="admin_user">User</string>
     <string name="admin_users">Users</string>
     <string name="admin_uses_left">Uses left: %1$d</string>
@@ -387,7 +387,7 @@
     <string name="offline_sending">Sending…</string>
     <string name="offline_sheet_empty">Everything sent – the server is up to date.</string>
     <string name="offline_sheet_failed">The server rejected some changes. You can try again or discard them.</string>
-    <string name="offline_sheet_offline">No connection to the server. You can keep adding and editing – everything will be sent automatically when the connection is back, even if the app is closed.</string>
+    <string name="offline_sheet_offline">No connection to the server. You can keep adding and editing – everything will be sent automatically when the connection is back.</string>
     <string name="offline_sheet_sending">Changes are being sent to the server.</string>
     <string name="offline_sheet_title">Changes saved on the phone</string>
     <string name="offline_stage_details">Details</string>
@@ -448,7 +448,7 @@
     <string name="settings_compress_hint">To 2560 px (about 1 MB) – faster and less space on the server. Files larger than 11 MB are always shrunk (server limit).</string>
     <string name="settings_download_all">Download everything now</string>
     <string name="settings_download_done">Done – everything is available without internet too.</string>
-    <string name="settings_download_hint">Details also download by themselves in the background; photo thumbnails only on Wi-Fi. This button downloads everything right away (worth doing before going to the basement).</string>
+    <string name="settings_download_hint">Details also download by themselves while the app is open; photo thumbnails only on Wi-Fi. This button downloads everything right away (worth doing before going to the basement).</string>
     <string name="settings_dynamic">Wallpaper colours (Material You)</string>
     <string name="settings_dynamic_hint">Match the app colours to the phone wallpaper</string>
     <string name="settings_insecure">An address outside the local network uses http:// – data (including the password) is sent unencrypted.</string>
@@ -457,7 +457,7 @@
     <string name="settings_logout">Sign out</string>
     <string name="settings_logout_text">The token, saved password and offline copy will be deleted from the phone. Server addresses are kept.</string>
     <string name="settings_logout_title">Sign out?</string>
-    <string name="settings_offline_intro">The app keeps a copy of your HomeBox on the phone. Without signal (e.g. in the basement) you can browse, add and edit – changes are sent automatically when the connection is back – also in the background, when the app is closed.</string>
+    <string name="settings_offline_intro">The app keeps a copy of your HomeBox on the phone. Without signal (e.g. in the basement) you can browse, add and edit – changes are sent automatically when the connection is back.</string>
     <string name="settings_offline_never">Not downloaded yet</string>
     <string name="settings_offline_stats">On the phone: %1$d objects, full details: %2$d</string>
     <string name="settings_offline_updated">Last update: %1$s</string>
@@ -746,4 +746,110 @@
         <item quantity="one">For %1$d person, valid until %2$s</item>
         <item quantity="other">For %1$d people, valid until %2$s</item>
     </plurals>
+
+    <!-- 0.7.0: masowa edycja, konserwacja, wartość, wysyłanie w tle -->
+    <string name="queue_tags">Tags: %1$s</string>
+    <string name="bulk_tags_action">Tags…</string>
+    <string name="bulk_quantity_action">Quantity…</string>
+    <string name="bulk_tags_hint">Tap a tag to add it to all selected (✓) or remove it from all (empty). A dash means only some have it – leave it to keep it as is.</string>
+    <string name="bulk_tags_new">New tag</string>
+    <string name="bulk_quantity_label">New quantity</string>
+    <string name="bulk_archive_text">Archived objects disappear from lists, search and the location tree. You can restore them in Locations → Archive.</string>
+    <string name="maintenance_title">Maintenance</string>
+    <string name="maintenance_scheduled_all">Upcoming in this collection</string>
+    <string name="maintenance_add">Add entry</string>
+    <string name="maintenance_edit">Edit entry</string>
+    <string name="maintenance_name">What was / will be done</string>
+    <string name="maintenance_name_hint">e.g. Filter replacement, service</string>
+    <string name="maintenance_scheduled">Planned for</string>
+    <string name="maintenance_completed">Done on</string>
+    <string name="maintenance_need_date">Set a planned date, a completion date or both.</string>
+    <string name="maintenance_cost">Cost</string>
+    <string name="maintenance_notes">Notes</string>
+    <string name="maintenance_delete">Delete entry</string>
+    <string name="maintenance_delete_title">Delete „%1$s”?</string>
+    <string name="maintenance_deleted">Entry deleted</string>
+    <string name="maintenance_saved">Saved</string>
+    <string name="maintenance_marked_done">Marked as done</string>
+    <string name="maintenance_mark_done">Done</string>
+    <string name="maintenance_done_title">„%1$s” done?</string>
+    <string name="maintenance_done_text">The entry gets today’s date and moves to history.</string>
+    <string name="maintenance_next">Plan the next one</string>
+    <string name="maintenance_next_none">No</string>
+    <string name="maintenance_next_year">In a year</string>
+    <string name="maintenance_next_on">Next: %1$s</string>
+    <string name="maintenance_group_open">To do</string>
+    <string name="maintenance_group_done">History</string>
+    <string name="maintenance_empty_title">No maintenance yet</string>
+    <string name="maintenance_empty_body">Log services, inspections and replacements – or plan the next one and the app will remind you on the item list.</string>
+    <string name="maintenance_none_scheduled">Nothing planned</string>
+    <string name="maintenance_none_scheduled_body">Planned maintenance from all items will show up here. Add it in an item’s details → Maintenance.</string>
+    <string name="maintenance_server_reminders">Tip: the HomeBox server can also send a reminder on the due day through notifications (Administration → Notifications).</string>
+    <string name="maintenance_none_short">No entries – tap to add</string>
+    <string name="maintenance_nothing_planned">Nothing planned</string>
+    <string name="maintenance_last">Last: %1$s, %2$s</string>
+    <string name="maintenance_status_overdue">Overdue</string>
+    <string name="maintenance_status_soon">Soon</string>
+    <string name="maintenance_status_planned">Planned</string>
+    <string name="maintenance_status_done">Done</string>
+    <string name="value_title">Inventory value</string>
+    <string name="value_top_locations">Most valuable places</string>
+    <string name="value_expand">Show places</string>
+    <string name="value_collapse">Hide places</string>
+    <string name="settings_features">Features</string>
+    <string name="settings_value_summary">Inventory value</string>
+    <string name="settings_value_summary_hint">A card above the item list with the total value and the most valuable places. Counted on the phone from purchase prices.</string>
+    <string name="settings_maintenance">Maintenance</string>
+    <string name="settings_maintenance_hint">Service log in item details and a reminder above the list when something is due. Needs a connection.</string>
+    <string name="settings_maintenance_open">Planned maintenance</string>
+    <string name="settings_background_sync">Send in the background</string>
+    <string name="settings_background_sync_on">Changes are also sent when the app is closed (Android decides when, once there is a network).</string>
+    <string name="settings_background_sync_off">Changes are sent only while the app is open. Nothing runs in the background.</string>
+    <plurals name="bulk_done">
+        <item quantity="one">%1$d object changed</item>
+        <item quantity="other">%1$d objects changed</item>
+    </plurals>
+    <plurals name="bulk_done_queued">
+        <item quantity="one">No connection – %1$d object saved on the phone, it will be sent automatically</item>
+        <item quantity="other">No connection – %1$d objects saved on the phone, they will be sent automatically</item>
+    </plurals>
+    <plurals name="bulk_tags_title">
+        <item quantity="one">Tags of %1$d object</item>
+        <item quantity="other">Tags of %1$d objects</item>
+    </plurals>
+    <plurals name="bulk_quantity_title">
+        <item quantity="one">Quantity of %1$d object</item>
+        <item quantity="other">Quantity of %1$d objects</item>
+    </plurals>
+    <plurals name="bulk_archive_title">
+        <item quantity="one">Archive %1$d object?</item>
+        <item quantity="other">Archive %1$d objects?</item>
+    </plurals>
+    <plurals name="maintenance_overdue">
+        <item quantity="one">%1$d overdue</item>
+        <item quantity="other">%1$d overdue</item>
+    </plurals>
+    <plurals name="maintenance_soon">
+        <item quantity="one">%1$d in the next 7 days</item>
+        <item quantity="other">%1$d in the next 7 days</item>
+    </plurals>
+    <plurals name="maintenance_next_months">
+        <item quantity="one">In %1$d month</item>
+        <item quantity="other">In %1$d months</item>
+    </plurals>
+    <plurals name="value_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="value_priced">
+        <item quantity="one">%1$d with a price</item>
+        <item quantity="other">%1$d with a price</item>
+    </plurals>
+    <string name="login_method_password">Password</string>
+    <string name="login_method_api_key">API key</string>
+    <string name="login_api_key">API key</string>
+    <string name="login_api_key_hint">Create one on the HomeBox website in your profile (API keys) or in this app: Administration → Account. The key is stored encrypted on the phone and works until it expires or you delete it.</string>
+    <string name="login_bad_api_key">Invalid or expired API key.</string>
+    <string name="error_api_key_expired">The API key has expired or was deleted. Please sign in again.</string>
+    <string name="settings_api_key_session">Signed in with an API key. Signing out removes the key from this phone but not from the server – revoke it in Administration → Account → API keys.</string>
 </resources>
