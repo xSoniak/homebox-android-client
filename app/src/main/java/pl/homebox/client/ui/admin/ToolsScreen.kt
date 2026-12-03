@@ -61,6 +61,12 @@ import pl.homebox.client.data.repository.AdminRepository
 import pl.homebox.client.data.repository.AdminRepository.Action
 import pl.homebox.client.data.repository.BackupRestore
 import pl.homebox.client.data.repository.RestoreState
+import pl.homebox.client.data.files.DownloadsSaver
+import pl.homebox.client.data.files.SaveState
+import pl.homebox.client.ui.components.openSavedFile
+import pl.homebox.client.ui.components.rememberDownloadsAccess
+import pl.homebox.client.ui.components.showDownloadsFolder
+import androidx.compose.ui.platform.LocalContext
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -69,7 +75,11 @@ class ToolsViewModel @Inject constructor(
     private val repo: AdminRepository,
     private val restorer: BackupRestore,
     private val lock: AdminLock,
+    private val saver: DownloadsSaver,
 ) : AdminViewModel(lock) {
+    /** Pobieranie pliku do „Pobranych” (trwa także po wyjściu z ekranu). */
+    val saving: StateFlow<SaveState?> = saver.state
+
     /** Przywracanie kopii z pliku (trwa także po wyjściu z ekranu). */
     val restore: StateFlow<RestoreState?> = restorer.state
 
@@ -126,9 +136,12 @@ class ToolsViewModel @Inject constructor(
 
     fun deleteBackup(id: String) = action(str(R.string.admin_backup_deleted)) { repo.deleteExport(id) }
 
-    fun download(path: String, fileName: String, title: String) = action(str(R.string.admin_downloading), refresh = false) {
-        repo.download(path, fileName, title)
+    fun download(path: String, fileName: String, mimeType: String) {
+        lock.touch()
+        saver.download(path, fileName, mimeType)
     }
+
+    fun dismissSaving() = saver.dismiss()
 }
 
 /** Wpis po przywróceniu kopii z pliku (serwer nie pozwala go pobrać). */
@@ -173,12 +186,15 @@ fun ToolsScreen(onBack: () -> Unit) {
         // Po udanym przywróceniu lista kopii dotyczy już nowej kolekcji.
         LaunchedEffect(restore is RestoreState.Done) { if (restore is RestoreState.Done) vm.load() }
         val today = LocalDate.now().toString()
+        val saving by vm.saving.collectAsStateWithLifecycle()
+        val savingNow = saving is SaveState.Running
+        val withAccess = rememberDownloadsAccess()
 
         AdminContent(vm) {
             AdminCard(str(R.string.admin_export_title), str(R.string.admin_export_sub)) {
                 OutlinedButton(
-                    onClick = { vm.download("api/v1/entities/export", "homebox-items-$today.csv", str(R.string.admin_export_notification)) },
-                    enabled = !busy,
+                    onClick = { withAccess { vm.download("api/v1/entities/export", "homebox-items-$today.csv", "text/csv") } },
+                    enabled = !busy && !savingNow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
@@ -186,14 +202,15 @@ fun ToolsScreen(onBack: () -> Unit) {
                     Text(str(R.string.admin_export_items))
                 }
                 OutlinedButton(
-                    onClick = { vm.download("api/v1/reporting/bill-of-materials", "homebox-bill-of-materials-$today.csv", str(R.string.admin_bom_notification)) },
-                    enabled = !busy,
+                    onClick = { withAccess { vm.download("api/v1/reporting/bill-of-materials", "homebox-bill-of-materials-$today.csv", "text/csv") } },
+                    enabled = !busy && !savingNow,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Outlined.Download, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(str(R.string.admin_bom))
                 }
+                saving?.takeIf { !it.fileName.endsWith(".zip") }?.let { SaveProgress(it, onDismiss = vm::dismissSaving) }
                 Text(
                     str(R.string.admin_on_website),
                     style = MaterialTheme.typography.bodySmall,
@@ -228,13 +245,15 @@ fun ToolsScreen(onBack: () -> Unit) {
                         if (e.status == "completed" && !e.isImport) {
                             IconButton(
                                 onClick = {
-                                    vm.download(
-                                        "api/v1/group/exports/${e.id}/download",
-                                        "homebox-backup-${e.createdAt?.take(10) ?: today}.zip",
-                                        str(R.string.admin_backup_notification),
-                                    )
+                                    withAccess {
+                                        vm.download(
+                                            "api/v1/group/exports/${e.id}/download",
+                                            "homebox-backup-${e.createdAt?.take(10) ?: today}.zip",
+                                            "application/zip",
+                                        )
+                                    }
                                 },
-                                enabled = !busy,
+                                enabled = !busy && !savingNow,
                             ) { Icon(Icons.Outlined.Download, str(R.string.admin_download)) }
                         }
                         IconButton(onClick = { deleteBackup = e }, enabled = !busy && !e.inProgress) { Icon(Icons.Outlined.Delete, str(R.string.common_delete)) }
@@ -253,6 +272,7 @@ fun ToolsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     Text(str(R.string.backup_restore_button))
                 }
+                saving?.takeIf { it.fileName.endsWith(".zip") }?.let { SaveProgress(it, onDismiss = vm::dismissSaving) }
                 restore?.let { RestoreProgress(it, onDismiss = vm::dismissRestore) }
             }
 
@@ -402,6 +422,41 @@ private fun RestoreProgress(state: RestoreState, onDismiss: () -> Unit) {
             }
             is RestoreState.Failed -> {
                 Text(state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onDismiss) { Text(str(R.string.common_ok)) }
+            }
+        }
+    }
+}
+
+/** Postęp i wynik pobierania do „Pobranych” – z przyciskami „Otwórz” i „Pokaż w Pobranych”. */
+@Composable
+private fun SaveProgress(state: SaveState, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (state) {
+            is SaveState.Running -> {
+                if (state.total > 0) {
+                    val pct = (state.done * 100 / state.total).toInt().coerceIn(0, 100)
+                    Text(str(R.string.downloads_progress, state.fileName, pct), style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    Text(str(R.string.downloads_progress_size, state.fileName, formatBytes(state.done)), style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+            is SaveState.Done -> {
+                Text(str(R.string.downloads_saved, state.file.name), style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!state.file.name.endsWith(".zip")) {
+                        TextButton(onClick = { openSavedFile(context, state.file) }) { Text(str(R.string.common_open)) }
+                    }
+                    TextButton(onClick = { showDownloadsFolder(context) }) { Text(str(R.string.downloads_show_folder)) }
+                    TextButton(onClick = onDismiss) { Text(str(R.string.common_ok)) }
+                }
+            }
+            is SaveState.Failed -> {
+                Text(str(R.string.downloads_failed, state.fileName, state.message), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = onDismiss) { Text(str(R.string.common_ok)) }
             }
         }

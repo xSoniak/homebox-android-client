@@ -4,14 +4,9 @@
 package pl.homebox.client.data.repository
 
 import pl.homebox.client.R
-import android.app.DownloadManager
-import android.content.Context
-import android.net.Uri
-import android.os.Environment
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,10 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import pl.homebox.client.data.offline.NetworkStatus
-import pl.homebox.client.data.remote.ActiveCollection
 import pl.homebox.client.data.remote.AdminApi
-import pl.homebox.client.data.remote.TenantInterceptor
-import pl.homebox.client.data.remote.ServerManager
 import pl.homebox.client.data.remote.dto.ActionResultDto
 import pl.homebox.client.data.remote.dto.ApiKeyCreateDto
 import pl.homebox.client.data.remote.dto.ApiKeyCreatedDto
@@ -124,13 +116,10 @@ class AdminLock @Inject constructor(
 /** Odczyt i zmiany ustawień serwera HomeBox (wszystko wymaga połączenia). */
 @Singleton
 class AdminRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val api: AdminApi,
     private val network: NetworkStatus,
     private val session: SessionManager,
-    private val serverManager: ServerManager,
     private val entities: EntityRepository,
-    private val activeCollection: ActiveCollection,
 ) {
     private suspend fun <T> online(block: suspend () -> T): T {
         if (!network.isOnline && !network.probe()) throw RequiresConnectionException()
@@ -287,25 +276,6 @@ class AdminRepository @Inject constructor(
     suspend fun exports(): List<ExportDto> = online { api.exports().items.sortedByDescending { it.createdAt } }
     suspend fun startExport(): ExportDto = online { api.startExport() }
     suspend fun deleteExport(id: String) = online { api.deleteExport(id).orThrow() }
-
-    /**
-     * Pobiera plik z serwera do folderu „Pobrane” systemowym menedżerem pobierania
-     * (pasek postępu w powiadomieniach, działa też dla dużych kopii zapasowych).
-     */
-    fun download(path: String, fileName: String, title: String) {
-        val base = serverManager.urlFor(serverManager.activeSlot.value)
-            ?: serverManager.candidates().firstOrNull()?.url
-            ?: throw RequiresConnectionException()
-        val url = base.resolve(path) ?: throw IllegalArgumentException(path)
-        val request = DownloadManager.Request(Uri.parse(url.toString()))
-            .setTitle(title)
-            .setDescription("HomeBox")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-        session.currentToken?.let { request.addRequestHeader("Authorization", it) }
-        activeCollection.current()?.let { request.addRequestHeader(TenantInterceptor.HEADER, it) }
-        context.getSystemService(DownloadManager::class.java).enqueue(request)
-    }
 
     /** Zmiany typów, tagów, akcje narzędzi – listy i kopia offline muszą się odświeżyć. */
     private suspend fun dataChanged() {

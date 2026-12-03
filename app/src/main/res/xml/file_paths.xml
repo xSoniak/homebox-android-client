@@ -8,4 +8,6 @@
     <cache-path name="attachments" path="attachments/" />
     <!-- Etykiety z kodami QR (PDF) do wydruku lub udostępnienia. -->
     <cache-path name="labels" path="labels/" />
+    <!-- Android 8–9: pliki zapisane w „Pobranych” (do otwarcia w innej aplikacji). -->
+    <external-path name="downloads" path="Download/" />
 </paths>

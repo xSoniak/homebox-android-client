@@ -12,13 +12,11 @@
     <string name="admin_api_keys_sub">Dla skryptów i integracji (np. Home Assistant). Klucz działa jak hasło – nie udostępniaj go.</string>
     <string name="admin_backup_deleted">Usunięto kopię</string>
     <string name="admin_backup_error">Błąd: %1$s</string>
-    <string name="admin_backup_notification">Kopia zapasowa HomeBox</string>
     <string name="admin_backup_progress">Tworzenie… %1$d%%</string>
     <string name="admin_backup_started">Tworzenie kopii rozpoczęte – to może potrwać kilka minut</string>
     <string name="admin_backups">Kopie zapasowe</string>
     <string name="admin_backups_sub">Pełna kopia kolekcji (przedmioty, zdjęcia, załączniki) w jednym pliku ZIP.</string>
     <string name="admin_bom">Zestawienie – bill of materials (CSV)</string>
-    <string name="admin_bom_notification">Zestawienie HomeBox</string>
     <string name="admin_change_password">Zmień hasło</string>
     <string name="admin_change_password_sub">Zapamiętane w aplikacji hasło zostanie zaktualizowane automatycznie.</string>
     <string name="admin_change_password_title">Zmiana hasła</string>
@@ -54,12 +52,10 @@
     <string name="admin_delete_type_text">Upewnij się, że żaden obiekt nie ma tego typu – serwer może odmówić usunięcia typu w użyciu.</string>
     <string name="admin_delete_type_title">Usunąć typ „%1$s”?</string>
     <string name="admin_download">Pobierz</string>
-    <string name="admin_downloading">Pobieranie do folderu „Pobrane” – postęp w powiadomieniach</string>
     <string name="admin_edit_notifier">Edycja powiadomienia</string>
     <string name="admin_edit_tag">Edycja tagu</string>
     <string name="admin_edit_type">Edycja typu</string>
     <string name="admin_export_items">Eksport przedmiotów (CSV)</string>
-    <string name="admin_export_notification">Eksport przedmiotów HomeBox</string>
     <string name="admin_export_sub">Pliki trafiają do folderu „Pobrane” w telefonie.</string>
     <string name="admin_export_title">Eksport i raporty</string>
     <string name="admin_invitations">Zaproszenia</string>
@@ -918,4 +914,11 @@
     <string name="error_api_key_expired">Klucz API wygasł albo został usunięty. Zaloguj się ponownie.</string>
     <string name="settings_api_key_session">Zalogowano kluczem API. Wylogowanie usuwa klucz z telefonu, ale nie z serwera – unieważnisz go w Administracja → Konto → Klucze API.</string>
     <string name="scanner_zoom">Przybliżenie %1$s×</string>
+    <string name="downloads_progress">Pobieranie %1$s: %2$d%%</string>
+    <string name="downloads_progress_size">Pobieranie %1$s: %2$s</string>
+    <string name="downloads_saved">Zapisano w „Pobranych”: %1$s</string>
+    <string name="downloads_failed">Nie udało się pobrać %1$s: %2$s</string>
+    <string name="downloads_show_folder">Pokaż w Pobranych</string>
+    <string name="downloads_permission_denied">Bez zgody na zapis w pamięci plik nie trafi do „Pobranych”.</string>
+    <string name="attachment_save">Zapisz w Pobranych</string>
 </resources>

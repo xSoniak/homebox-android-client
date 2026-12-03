@@ -23,7 +23,7 @@ object InviteCode {
         val t = text?.trim().orEmpty()
         if (t.isEmpty()) return null
         TOKEN_PARAM.find(t)?.let { m ->
-            val value = runCatching { URLDecoder.decode(m.groupValues[1], Charsets.UTF_8) }.getOrDefault(m.groupValues[1])
+            val value = runCatching { URLDecoder.decode(m.groupValues[1], "UTF-8") }.getOrDefault(m.groupValues[1])
             return value.takeIf { it.isNotBlank() }
         }
         return t.takeIf { PLAIN.matches(it) }

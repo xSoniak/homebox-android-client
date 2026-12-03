@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- Aparat: zdjęcia przedmiotów i skaner kodów QR. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Tylko Android 8–9: zapis do folderu „Pobrane” (od Androida 10 MediaStore bez uprawnień). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!--

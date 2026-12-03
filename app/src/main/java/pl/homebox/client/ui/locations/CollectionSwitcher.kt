@@ -24,6 +24,7 @@ import pl.homebox.client.data.repository.Invitation
 import pl.homebox.client.data.repository.JoinedCollection
 import pl.homebox.client.ui.components.QrImage
 import pl.homebox.client.util.formatDateTime
+import pl.homebox.client.util.str
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -418,8 +419,8 @@ private fun CollectionsSheet(state: CollectionsUiState, vm: CollectionsViewModel
             onJoin = { code ->
                 vm.join(code) { joined ->
                     joinDialog = false
-                    val text = if (joined.switched) context.getString(R.string.join_done_switched, joined.name)
-                    else context.getString(R.string.join_done, joined.name)
+                    val text = if (joined.switched) str(R.string.join_done_switched, joined.name)
+                    else str(R.string.join_done, joined.name)
                     android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
                     if (joined.switched) onDismiss()
                 }

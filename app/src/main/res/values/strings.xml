@@ -13,13 +13,11 @@
     <string name="admin_api_keys_sub">For scripts and integrations (e.g. Home Assistant). A key works like a password – do not share it.</string>
     <string name="admin_backup_deleted">Backup deleted</string>
     <string name="admin_backup_error">Error: %1$s</string>
-    <string name="admin_backup_notification">HomeBox backup</string>
     <string name="admin_backup_progress">Creating… %1$d%%</string>
     <string name="admin_backup_started">Backup started – this may take a few minutes</string>
     <string name="admin_backups">Backups</string>
     <string name="admin_backups_sub">A full copy of the collection (items, photos, attachments) in one ZIP file.</string>
     <string name="admin_bom">Bill of materials (CSV)</string>
-    <string name="admin_bom_notification">HomeBox bill of materials</string>
     <string name="admin_change_password">Change password</string>
     <string name="admin_change_password_sub">The password remembered in the app will be updated automatically.</string>
     <string name="admin_change_password_title">Change password</string>
@@ -55,12 +53,10 @@
     <string name="admin_delete_type_text">Make sure no object has this type – the server may refuse to delete a type that is in use.</string>
     <string name="admin_delete_type_title">Delete type “%1$s”?</string>
     <string name="admin_download">Download</string>
-    <string name="admin_downloading">Downloading to the “Downloads” folder – progress in notifications</string>
     <string name="admin_edit_notifier">Edit notification</string>
     <string name="admin_edit_tag">Edit tag</string>
     <string name="admin_edit_type">Edit type</string>
     <string name="admin_export_items">Item export (CSV)</string>
-    <string name="admin_export_notification">HomeBox item export</string>
     <string name="admin_export_sub">Files go to the “Downloads” folder on the phone.</string>
     <string name="admin_export_title">Export and reports</string>
     <string name="admin_invitations">Invitations</string>
@@ -855,4 +851,11 @@
     <string name="error_api_key_expired">The API key has expired or was deleted. Please sign in again.</string>
     <string name="settings_api_key_session">Signed in with an API key. Signing out removes the key from this phone but not from the server – revoke it in Administration → Account → API keys.</string>
     <string name="scanner_zoom">Zoom %1$s×</string>
+    <string name="downloads_progress">Downloading %1$s: %2$d%%</string>
+    <string name="downloads_progress_size">Downloading %1$s: %2$s</string>
+    <string name="downloads_saved">Saved to “Downloads”: %1$s</string>
+    <string name="downloads_failed">Could not download %1$s: %2$s</string>
+    <string name="downloads_show_folder">Show in Downloads</string>
+    <string name="downloads_permission_denied">Without storage permission the file cannot be saved to “Downloads”.</string>
+    <string name="attachment_save">Save to Downloads</string>
 </resources>

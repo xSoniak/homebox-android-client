@@ -35,7 +35,7 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
 - **Items** – search, filters (location incl. nested boxes, tags with any/all matching), sorting, infinite scrolling.
 - **Locations** – tree of rooms and boxes with item counts, search ignoring diacritics.
 - **Details** – photos (zoom, set main photo, delete), description, quantity stepper, tags,
-  custom fields, purchase and warranty, attachments (PDF opens in another app).
+  custom fields, purchase and warranty, attachments (PDF opens in another app or saves to Downloads).
 - **Add, edit, delete** items, boxes and locations; **“Add here”** button inside a box or room;
   **“Save and add next”** for cataloguing a whole box quickly.
 - **Photos** from the camera or the gallery, resized and rotated (EXIF) before upload.
@@ -64,7 +64,7 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
 - **Delete a box with everything inside** (nested boxes and archived items too) – with an extra warning
   showing how many objects will be deleted; or move the contents up / leave them without a location.
 - **Archive** tab in Locations – browse archived objects and restore them (with undo); archive/restore from the ⋮ menu.
-- **Documents** – add PDF manuals, receipts and warranties from the phone, open and delete them.
+- **Documents** – add PDF manuals, receipts and warranties from the phone, open, save to the phone's Downloads folder and delete them.
 - **Background sync** – changes made offline are sent automatically when the network returns, even if the app is closed.
   Can be turned off (Settings → Offline mode → *Send in the background*): then nothing runs in the background and
   the queue is sent only while the app is open.
@@ -74,7 +74,7 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
   from the Locations tab (creating and deleting require your password).
 - **Server administration** (re-authentication with your password): profile, password, API keys,
   sessions, collection name and currency, members, invitations, notifiers (Shoutrrr), object types,
-  tags (colours, parent tags), CSV export, bill of materials, backups (create, download, delete, restore from a file
+  tags (colours, parent tags), CSV export, bill of materials, backups (create, download to Downloads, delete, restore from a file
   into a new collection), data-repair actions.
 - **Languages:** English and Polish – *System* (default) / *Polski* / *English* in Settings.
 - **Floating “glass” navigation bar**, light/dark theme, Material You colours, phones and tablets,

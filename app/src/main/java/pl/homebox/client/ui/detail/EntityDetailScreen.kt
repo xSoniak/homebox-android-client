@@ -3,6 +3,13 @@
 
 package pl.homebox.client.ui.detail
 
+import pl.homebox.client.ui.components.rememberDownloadsAccess
+import pl.homebox.client.ui.components.openSavedFile
+import androidx.compose.material.icons.outlined.Download
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.plural
 import pl.homebox.client.util.str
@@ -162,12 +169,23 @@ fun EntityDetailScreen(
         pickedDocument = uri?.toString()
     }
     var deleteDocument by remember { mutableStateOf<Attachment?>(null) }
+    val scope = rememberCoroutineScope()
+    val withDownloadsAccess = rememberDownloadsAccess()
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 DetailEvent.Deleted -> onBack()
                 is DetailEvent.OpenFile -> openFile(context, event.file, event.mimeType)
+                is DetailEvent.Saved -> scope.launch {
+                    val result = snackbar.showSnackbar(
+                        str(R.string.downloads_saved, event.file.name),
+                        actionLabel = str(R.string.common_open),
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) openSavedFile(context, event.file)
+                }
             }
         }
     }
@@ -322,6 +340,7 @@ fun EntityDetailScreen(
                     picker = picker,
                     upload = state.upload,
                     onOpenDocument = viewModel::openAttachment,
+                    onSaveDocument = { doc -> withDownloadsAccess { viewModel.saveAttachment(doc) } },
                     openingId = state.openingAttachment,
                     onAddDocument = { documentPicker.launch(arrayOf("application/pdf")) },
                     onDeleteDocument = { deleteDocument = it },
@@ -429,6 +448,7 @@ private fun DetailContent(
     picker: PhotoPickerLauncher,
     upload: Pair<Int, Int>?,
     onOpenDocument: (Attachment) -> Unit,
+    onSaveDocument: (Attachment) -> Unit,
     openingId: String?,
     onAddDocument: () -> Unit,
     onDeleteDocument: (Attachment) -> Unit,
@@ -442,6 +462,7 @@ private fun DetailContent(
     // Dokumenty można dodać tylko do obiektu, który jest już na serwerze.
     val docs = DocumentActions(
         onOpenDocument,
+        onSaveDocument,
         openingId,
         onAdd = onAddDocument.takeIf { !LocalIds.isLocal(entity.id) },
         onDelete = onDeleteDocument,
@@ -592,6 +613,9 @@ private fun ColumnScope.InfoSections(
                     Column(Modifier.weight(1f)) {
                         Text(doc.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(doc.type.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { docs.onSave(doc) }, enabled = docs.openingId == null) {
+                        Icon(Icons.Outlined.Download, str(R.string.attachment_save), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { docs.onDelete(doc) }) {
                         Icon(Icons.Outlined.Delete, str(R.string.attachment_delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -907,6 +931,7 @@ private fun ModeOption(selected: Boolean, text: String, danger: Boolean = false,
 /** Otwieranie, dodawanie i usuwanie załączników (PDF, instrukcje…) z sekcji „Załączniki”. */
 private class DocumentActions(
     val onOpen: (Attachment) -> Unit,
+    val onSave: (Attachment) -> Unit,
     val openingId: String?,
     val onAdd: (() -> Unit)?,
     val onDelete: (Attachment) -> Unit,

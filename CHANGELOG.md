@@ -2,6 +2,17 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.1
+- Fixed: **backups and CSV exports were hard to find or did not arrive.** They were handed to the system download
+  manager, which runs outside the app: it shows the file under a title (“HomeBox backup”) instead of its name, does
+  not know the backup server address, and on Android 17 lacks the local-network permission – so a download from a
+  home-network server could fail silently. The app now downloads the file itself and saves it to the phone's
+  **Downloads** folder under its real name (e.g. `homebox-backup-2026-12-03.zip`), with progress on the Tools screen
+  and **Open** / **Show in Downloads** buttons when done.
+- **Save attachments to Downloads:** documents (manuals, receipts, PDFs) on the item screen have a new
+  “Save to Downloads” button; after saving, the message offers to open the file.
+- CI: GitHub Actions updated to versions running on Node 24 (Node 20 is being retired).
+
 ## 26.1.0
 - **Passwords hidden from accessibility services:** password and API-key fields used to expose the typed text to
   any app with accessibility access (they were only masked on screen). They now report only dots, like standard

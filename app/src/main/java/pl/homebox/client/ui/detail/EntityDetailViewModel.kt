@@ -3,6 +3,8 @@
 
 package pl.homebox.client.ui.detail
 
+import pl.homebox.client.data.files.DownloadsSaver
+import pl.homebox.client.data.files.SavedFile
 import pl.homebox.client.util.plural
 import pl.homebox.client.util.str
 import pl.homebox.client.R
@@ -76,6 +78,7 @@ enum class DeleteMode { MOVE_UP, LEAVE, WITH_CONTENTS }
 sealed interface DetailEvent {
     data object Deleted : DetailEvent
     data class OpenFile(val file: java.io.File, val mimeType: String?) : DetailEvent
+    data class Saved(val file: SavedFile) : DetailEvent
 }
 
 @HiltViewModel
@@ -86,6 +89,7 @@ class EntityDetailViewModel @Inject constructor(
     private val maintenance: MaintenanceRepository,
     private val settings: SettingsRepository,
     private val overview: OverviewRepository,
+    private val saver: DownloadsSaver,
 ) : ViewModel() {
 
     val entityId: String = savedStateHandle.toRoute<EntityDetailRoute>().id
@@ -363,6 +367,25 @@ class EntityDetailViewModel @Inject constructor(
     /** Nazwa wybranego pliku – podpowiedź w oknie dodawania. */
     fun fileName(uri: Uri): String? = attachments.displayName(uri)
 
+    /** Zapisuje załącznik (np. instrukcję PDF) w folderze „Pobrane” telefonu. */
+    fun saveAttachment(attachment: Attachment) {
+        if (_state.value.openingAttachment != null) return
+        _state.update { it.copy(openingAttachment = attachment.id) }
+        viewModelScope.launch {
+            try {
+                val file = attachments.download(entityId, attachment)
+                val mime = attachment.mimeType ?: "application/octet-stream"
+                val saved = saver.saveCopy(file, downloadName(attachment.title, mime), mime)
+                _events.send(DetailEvent.Saved(saved))
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(message = str(R.string.detail_download_failed, e.toUserMessage())) }
+            } finally {
+                _state.update { it.copy(openingAttachment = null) }
+            }
+        }
+    }
+
     /** Pobiera załącznik (np. PDF) i prosi ekran o otwarcie go w innej aplikacji. */
     fun openAttachment(attachment: Attachment) {
         if (_state.value.openingAttachment != null) return
@@ -379,4 +402,13 @@ class EntityDetailViewModel @Inject constructor(
             }
         }
     }
+}
+
+/** Nazwa pliku w „Pobranych”: tytuł załącznika, z rozszerzeniem, gdy go brakuje („Instrukcja” → „Instrukcja.pdf”). */
+internal fun downloadName(title: String, mimeType: String): String {
+    val name = title.trim().ifBlank { "homebox-file" }
+    if (Regex("\\.[A-Za-z0-9]{1,5}$").containsMatchIn(name)) return name
+    val ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
+        ?: if (mimeType == "application/pdf") "pdf" else null
+    return if (ext != null) "$name.$ext" else name
 }
