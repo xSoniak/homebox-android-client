@@ -99,9 +99,8 @@ class AppFlowTest {
         val name = "UI offline item ${System.currentTimeMillis()}"
         addItem(name)
         waitFor(hasText(name))
-        // Na liście przedmiot ma znaczek „Czeka na wysłanie”.
-        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        waitFor(hasContentDescription(str(R.string.offline_pending_item)))
+        // Szczegóły nowego przedmiotu informują, że zmiana czeka w telefonie na wysłanie.
+        waitFor(hasText(str(R.string.detail_pending_note)))
 
         // Po powrocie sieci kolejka wysyła się sama.
         setNetwork(enabled = true)
