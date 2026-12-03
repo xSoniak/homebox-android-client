@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 - **Fully open source:** the QR/barcode scanner now uses ZXing (Apache-2.0) instead of Google ML Kit, so the app
   contains no proprietary libraries. APKs shrink from ~10–26 MB to ~4 MB. Recognized codes are unchanged
   (QR, Data Matrix, Code 128, EAN-13, EAN-8, UPC-A), including barcodes held sideways and inverted QR codes.
