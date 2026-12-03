@@ -1,7 +1,7 @@
 import java.util.Properties
 
 // Silnik skanera kodów (gradle.properties: homebox.scanner, albo -Phomebox.scanner=… przy budowaniu):
-//  - zxing (domyślnie) – ZXing, w pełni otwarte oprogramowanie (Apache-2.0),
+//  - zxing (domyślnie) – zxing-cpp (odczyt) + ZXing (generowanie), w pełni otwarte oprogramowanie (Apache-2.0),
 //  - mlkit             – Google ML Kit (zamknięta biblioteka Google; lepiej czyta trudne kody).
 val scannerEngine = providers.gradleProperty("homebox.scanner").getOrElse("zxing")
 require(scannerEngine == "zxing" || scannerEngine == "mlkit") {
@@ -36,8 +36,8 @@ android {
         applicationId = "pl.homebox.client"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.7.1"
     }
 
     // Podpis wersji release. Własny klucz: plik keystore.properties w katalogu głównym
@@ -165,8 +165,10 @@ dependencies {
         implementation(libs.androidx.camera.mlkit.vision)
         implementation(libs.mlkit.barcode.scanning)
     }
-    // ZXing: generowanie kodów QR (etykiety, zaproszenia) i – w wariancie zxing – ich odczyt.
+    // ZXing (Java): generowanie kodów QR (etykiety, zaproszenia).
     implementation(libs.zxing.core)
+    // zxing-cpp: odczyt kodów w wariancie zxing (lepiej czyta kody pod kątem niż ZXing w Javie).
+    if (scannerEngine == "zxing") implementation(libs.zxing.cpp.android)
     // Wysyłanie kolejki offline w tle (także przy zamkniętej aplikacji).
     implementation(libs.androidx.work.runtime)
 

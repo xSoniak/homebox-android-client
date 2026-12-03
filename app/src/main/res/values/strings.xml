@@ -418,7 +418,7 @@
     <string name="scanner_allow_camera">Allow camera</string>
     <string name="scanner_continue">Keep scanning</string>
     <string name="scanner_foreign">This is not a HomeBox label</string>
-    <string name="scanner_hint">Point the camera at the QR code on a HomeBox label</string>
+    <string name="scanner_hint">Point the camera at the QR code on a HomeBox label. Tap the image to focus.</string>
     <string name="scanner_label_homebox">HomeBox label</string>
     <string name="scanner_manual">Enter number manually</string>
     <string name="scanner_manual_hint">e.g. 000-123 or the link from the label</string>
@@ -852,4 +852,5 @@
     <string name="login_bad_api_key">Invalid or expired API key.</string>
     <string name="error_api_key_expired">The API key has expired or was deleted. Please sign in again.</string>
     <string name="settings_api_key_session">Signed in with an API key. Signing out removes the key from this phone but not from the server – revoke it in Administration → Account → API keys.</string>
+    <string name="scanner_zoom">Zoom %1$s×</string>
 </resources>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1
+- **Much better scanner:** codes are now read with zxing-cpp (Apache-2.0, still fully open source) instead of ZXing
+  for Java. Labels seen at a steep angle are read reliably – in a test with tilted QR labels the old engine stopped
+  reading at about 50°, the new one still reads at 65°. Blurry and small codes are also read better; the camera
+  analyses 1920×1080 instead of 1280×720.
+- **Tap to focus** in the scanner (with a focus ring) and **zoom buttons 1× / 2× / 3×** under the viewfinder (shown
+  when the camera supports zoom; pinch to zoom also works) – handy for small or distant labels.
+- APKs grow to about 5 MB (universal about 7.5 MB) because of the native scanner library.
+
 ## 0.7.0
 - **Fully open source:** the QR/barcode scanner now uses ZXing (Apache-2.0) instead of Google ML Kit, so the app
   contains no proprietary libraries. APKs shrink from ~10–26 MB to ~4 MB. Recognized codes are unchanged

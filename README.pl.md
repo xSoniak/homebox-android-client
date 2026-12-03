@@ -13,7 +13,7 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 - Lista przedmiotów z wyszukiwaniem, filtrami i sortowaniem; drzewo lokalizacji z liczbą przedmiotów.
 - Szczegóły ze zdjęciami, dodawanie/edycja/usuwanie, „Dodaj tutaj”, „Zapisz i dodaj następny”.
 - Zdjęcia z aparatu i galerii, załączniki (PDF).
-- Skaner etykiet QR (CameraX + ZXing, na telefonie), latarka, ręczne wpisanie numeru.
+- Skaner etykiet QR (CameraX + zxing-cpp, na telefonie) – czyta też etykiety widziane pod dużym kątem; stuknięcie wyostrza, przybliżenie 1×/2×/3×, latarka, ręczne wpisanie numeru.
 - Tryb offline z kolejką zmian i automatyczną synchronizacją.
 - Zaznaczanie kilku przedmiotów: przenoszenie hurtem do innego pudełka/lokalizacji, dodawanie i zdejmowanie tagów,
   ustawianie ilości, archiwizacja i etykiety do druku (także offline).
@@ -92,8 +92,8 @@ Pliki są w `app/build/outputs/apk/release/` (albo `…/apk/debug/`):
 | `app-universal-release.apk` (ok. 4 MB) | gdy instalacja tamtego zgłosi „aplikacja niezgodna z urządzeniem”, oraz stare telefony 32-bitowe |
 | `app-x86_64-release.apk` | emulator na komputerze |
 
-Przy domyślnym skanerze ZXing wszystkie pliki ważą ok. 4 MB i działają tak samo. Podział ma znaczenie tylko przy
-skanerze ML Kit (zob. „Silnik skanera”), który ma osobną bibliotekę dla każdego typu procesora (plik uniwersalny ok. 25 MB).
+Pliki dla jednego typu procesora ważą ok. 5 MB, plik uniwersalny ok. 7,5 MB – biblioteka skanera jest kodem natywnym,
+osobnym dla każdego typu procesora.
 
 ### Krok 3. Przenieś na telefon i zainstaluj
 
@@ -336,8 +336,9 @@ Administracja wymaga połączenia z serwerem (nie działa offline).
 - **⌨:** ręczne wpisanie numeru zasobu, np. `000-123`.
 - **Inny kod** (np. kod kreskowy produktu): aplikacja proponuje wyszukanie go wśród przedmiotów.
 - **Prywatność:** rozpoznawanie odbywa się na telefonie, obraz z aparatu nigdzie nie jest wysyłany.
-- **Silnik skanera:** domyślnie [ZXing](https://github.com/zxing/zxing) (Apache-2.0) – cała aplikacja jest wolnym
-  oprogramowaniem. Zamiast niego można zbudować wersję z Google ML Kit (zamknięta biblioteka, nieco lepiej czyta
+- **Silnik skanera:** domyślnie [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache-2.0) do odczytu – znacznie
+  lepiej niż ZXing w Javie czyta etykiety pod kątem, rozmyte i małe – oraz [ZXing](https://github.com/zxing/zxing)
+  (Apache-2.0) do generowania kodów QR na etykietach. Cała aplikacja jest wolnym oprogramowaniem. Zamiast niego można zbudować wersję z Google ML Kit (zamknięta biblioteka, nieco lepiej czyta
   przy słabym świetle i z daleka): w `gradle.properties` zmień `homebox.scanner=zxing` na `homebox.scanner=mlkit`
   albo jednorazowo `./gradlew assembleRelease -Phomebox.scanner=mlkit`. Kod obu silników jest w
   `app/src/scannerZxing` i `app/src/scannerMlkit`.

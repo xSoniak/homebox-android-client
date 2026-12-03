@@ -7,7 +7,7 @@ import java.util.concurrent.Executor
  * Silnik rozpoznawania kodów w podglądzie z aparatu.
  *
  * Implementacja jest wybierana przy budowaniu (`homebox.scanner` w gradle.properties):
- * - `zxing` (domyślnie) – ZXing, w pełni otwarte oprogramowanie (Apache-2.0), katalog `src/scannerZxing`;
+ * - `zxing` (domyślnie) – zxing-cpp, w pełni otwarte oprogramowanie (Apache-2.0), katalog `src/scannerZxing`;
  * - `mlkit` – Google ML Kit (zamknięta biblioteka, model wbudowany), katalog `src/scannerMlkit`.
  *
  * Każdy z tych katalogów zawiera funkcję `createBarcodeEngine(context)`. Oba rozpoznają

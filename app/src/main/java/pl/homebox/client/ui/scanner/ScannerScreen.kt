@@ -10,6 +10,22 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.ZoomState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Observer
+import kotlinx.coroutines.delay
+import kotlin.math.abs
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
@@ -127,7 +143,6 @@ fun ScannerScreen(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (hasPermission) {
             CameraPreview(onFrame = viewModel::onFrame)
-            ViewfinderOverlay()
         } else {
             NoPermission(
                 permanentlyDenied = askedOnce && !shouldShowRationale(context),
@@ -190,30 +205,72 @@ private fun CameraPreview(onFrame: (List<String>) -> Unit) {
     val currentOnFrame by rememberUpdatedState(onFrame)
     var torchOn by remember { mutableStateOf(false) }
     var hasFlash by remember { mutableStateOf(false) }
+    // Przybliżenie: przyciski 1×/2×/3× (do maksimum aparatu) i szczypanie dwoma palcami.
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var maxZoom by remember { mutableFloatStateOf(1f) }
+    // Stuknięcie w podgląd wyostrza w tym miejscu (PreviewView); pokazujemy tam kółko ostrości.
+    var lastTap by remember { mutableStateOf<Offset?>(null) }
+    var focus by remember { mutableStateOf<FocusMark?>(null) }
 
     val controller = remember {
         LifecycleCameraController(context).apply {
             setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
         }
     }
-    // Silnik wybrany przy budowaniu: ZXing (otwarty) albo ML Kit – patrz BarcodeEngine.
+    // Silnik wybrany przy budowaniu: zxing-cpp (otwarty) albo ML Kit – patrz BarcodeEngine.
     val engine = remember { createBarcodeEngine(context) }
 
     DisposableEffect(lifecycleOwner) {
         val executor = ContextCompat.getMainExecutor(context)
         engine.attach(controller, executor) { codes -> currentOnFrame(codes) }
+        controller.isTapToFocusEnabled = true
+        controller.isPinchToZoomEnabled = true
         controller.bindToLifecycle(lifecycleOwner)
         controller.initializationFuture.addListener({
             hasFlash = controller.cameraInfo?.hasFlashUnit() == true
         }, executor)
+        val zoomObserver = Observer<ZoomState> { z ->
+            zoom = z.zoomRatio
+            maxZoom = z.maxZoomRatio
+        }
+        val focusObserver = Observer<Int> { st ->
+            val at = lastTap ?: return@Observer
+            focus = when (st) {
+                CameraController.TAP_TO_FOCUS_STARTED -> FocusMark(at, FocusMark.State.Focusing)
+                CameraController.TAP_TO_FOCUS_FOCUSED -> FocusMark(at, FocusMark.State.Focused)
+                CameraController.TAP_TO_FOCUS_NOT_FOCUSED, CameraController.TAP_TO_FOCUS_FAILED -> FocusMark(at, FocusMark.State.Failed)
+                else -> focus
+            }
+        }
+        controller.zoomState.observe(lifecycleOwner, zoomObserver)
+        controller.tapToFocusState.observe(lifecycleOwner, focusObserver)
         onDispose {
+            controller.zoomState.removeObserver(zoomObserver)
+            controller.tapToFocusState.removeObserver(focusObserver)
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
         }
     }
     DisposableEffect(Unit) { onDispose { engine.close() } }
+    // Kółko ostrości znika chwilę po wyostrzeniu.
+    LaunchedEffect(focus) {
+        if (focus != null && focus?.state != FocusMark.State.Focusing) {
+            delay(900)
+            focus = null
+        }
+    }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            // Zapamiętujemy miejsce stuknięcia, nie przejmując dotyku – obsługuje go PreviewView.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    lastTap = down.position
+                }
+            },
+    ) {
         AndroidView(
             factory = { ctx ->
                 PreviewView(ctx).apply {
@@ -223,6 +280,8 @@ private fun CameraPreview(onFrame: (List<String>) -> Unit) {
             },
             modifier = Modifier.fillMaxSize(),
         )
+        // Celownik pod przyciskami (latarka, przybliżenie), żeby ich nie przyciemniał.
+        ViewfinderOverlay()
         if (hasFlash) {
             IconButton(
                 onClick = {
@@ -245,7 +304,76 @@ private fun CameraPreview(onFrame: (List<String>) -> Unit) {
                 )
             }
         }
+        focus?.let { mark ->
+            val color = when (mark.state) {
+                FocusMark.State.Focusing -> Color.White
+                FocusMark.State.Focused -> FOCUSED_COLOR
+                FocusMark.State.Failed -> Color.White.copy(alpha = 0.5f)
+            }
+            Canvas(Modifier.fillMaxSize()) {
+                val r = 36.dp.toPx()
+                // Ciemny obrys – kółko widać także na jasnym tle (biała etykieta).
+                drawCircle(Color.Black.copy(alpha = 0.45f), radius = r, center = mark.at, style = Stroke(width = 5.dp.toPx()))
+                drawCircle(color, radius = r, center = mark.at, style = Stroke(width = 2.5.dp.toPx()))
+            }
+        }
+        // Przyciski przybliżenia tuż pod okienkiem celownika.
+        val levels = ZOOM_LEVELS.filter { it <= maxZoom + 0.01f }
+        if (levels.size > 1) {
+            val density = LocalDensity.current
+            val windowBottom = with(density) {
+                viewfinderRect(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())).bottom.toDp()
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = windowBottom + 16.dp)
+                    .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .padding(4.dp),
+            ) {
+                levels.forEach { level ->
+                    val selected = abs(zoom - level) < 0.15f
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) Color.White.copy(alpha = 0.28f) else Color.Transparent)
+                            .clickable(onClickLabel = str(R.string.scanner_zoom, formatZoom(level))) {
+                                controller.setZoomRatio(level)
+                            },
+                    ) {
+                        Text(
+                            formatZoom(level) + "×",
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.75f),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+/** Kółko ostrości w miejscu stuknięcia. */
+private data class FocusMark(val at: Offset, val state: State) {
+    enum class State { Focusing, Focused, Failed }
+}
+
+private val ZOOM_LEVELS = listOf(1f, 2f, 3f)
+
+/** Kolor kółka po udanym wyostrzeniu (limonkowy jak w ikonie aplikacji). */
+private val FOCUSED_COLOR = Color(0xFFA6E36B)
+
+private fun formatZoom(level: Float): String =
+    if (level % 1f == 0f) level.toInt().toString() else "%.1f".format(level)
+
+/** Położenie okienka celownika (wspólne dla przyciemnienia i przycisków przybliżenia). */
+private fun viewfinderRect(size: Size): Rect {
+    val side = minOf(size.width, size.height) * 0.62f
+    val topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f - size.height * 0.05f)
+    return Rect(topLeft, Size(side, side))
 }
 
 /** Przyciemnienie z „okienkiem” celownika na środku. */
@@ -257,12 +385,11 @@ private fun ViewfinderOverlay() {
             .fillMaxSize()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
     ) {
-        val side = minOf(size.width, size.height) * 0.62f
-        val topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f - size.height * 0.05f)
+        val window = viewfinderRect(size)
         val radius = CornerRadius(28.dp.toPx())
         drawRect(Color.Black.copy(alpha = 0.5f))
-        drawRoundRect(Color.Transparent, topLeft, Size(side, side), radius, blendMode = BlendMode.Clear)
-        drawRoundRect(accent, topLeft, Size(side, side), radius, style = Stroke(width = 4.dp.toPx()))
+        drawRoundRect(Color.Transparent, window.topLeft, window.size, radius, blendMode = BlendMode.Clear)
+        drawRoundRect(accent, window.topLeft, window.size, radius, style = Stroke(width = 4.dp.toPx()))
     }
 }
 

@@ -22,7 +22,7 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 - **Add, edit, delete** items, boxes and locations; **“Add here”** button inside a box or room;
   **“Save and add next”** for cataloguing a whole box quickly.
 - **Photos** from the camera or the gallery, resized and rotated (EXIF) before upload.
-- **QR label scanner** (CameraX + ZXing, on-device) – opens the item or location from a HomeBox label;
+- **QR label scanner** (CameraX + zxing-cpp, on-device; reads labels at a steep angle, tap to focus, 1×/2×/3× zoom) – opens the item or location from a HomeBox label;
   manual asset number entry; flashlight.
 - **Offline mode** – a full copy of your HomeBox is kept on the phone. Without a connection you can browse,
   search, scan and also **add, edit and delete**: changes go to a queue and are sent automatically when
@@ -79,8 +79,8 @@ Download an APK from [Releases](../../releases) or build it yourself (below).
 | `app-universal-release.apk` | if the phone reports “app not compatible”, and for old 32-bit phones |
 | `app-x86_64-release.apk` | emulator |
 
-With the default ZXing scanner all files are about 4 MB and work the same – the split matters only for the
-optional ML Kit scanner (below), which ships a native library for each CPU architecture.
+Each architecture-specific file is about 5 MB; the universal one (all architectures) is about 7.5 MB, because the
+scanner library is native code built separately for each CPU type.
 
 ## Building
 
@@ -109,7 +109,9 @@ or set the environment variables `HOMEBOX_KEYSTORE_FILE`, `HOMEBOX_KEYSTORE_PASS
 
 ### Barcode scanner engine
 
-The app is 100% free software by default: the scanner uses [ZXing](https://github.com/zxing/zxing) (Apache-2.0).
+The app is 100% free software by default: the scanner reads codes with [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp)
+(Apache-2.0) – much better than ZXing for Java with labels seen at an angle, blurry or small codes – and QR codes for
+labels are generated with [ZXing](https://github.com/zxing/zxing) (Apache-2.0).
 Google ML Kit (proprietary, bundled model; somewhat better with poor light, small or distant codes) can be
 switched back with one line in `gradle.properties`:
 
@@ -152,7 +154,7 @@ ProGuard rules (`app/proguard-mlkit.pro`) are only included when it is selected.
 - **UI:** Jetpack Compose, Material 3, Navigation Compose (type-safe), Haze (glass bar).
 - **DI:** Hilt. **Network:** Retrofit + OkHttp + kotlinx.serialization, Coil 3 for images.
 - **Offline:** Room (entity snapshot, details, pending-changes queue), `SyncManager`, `NetworkStatus`.
-- **Scanner:** CameraX + ZXing (default, open source) or ML Kit – chosen at build time, see *Barcode scanner engine*.
+- **Scanner:** CameraX + zxing-cpp (default, open source) or ML Kit – chosen at build time, see *Barcode scanner engine*.
 
 ```
 app/src/main/java/pl/homebox/client/

@@ -417,7 +417,7 @@
     <string name="scanner_allow_camera">Zezwól na aparat</string>
     <string name="scanner_continue">Skanuj dalej</string>
     <string name="scanner_foreign">To nie jest etykieta HomeBox</string>
-    <string name="scanner_hint">Skieruj aparat na kod QR z etykiety HomeBox</string>
+    <string name="scanner_hint">Skieruj aparat na kod QR z etykiety HomeBox. Stuknij obraz, aby wyostrzyć.</string>
     <string name="scanner_label_homebox">etykieta HomeBox</string>
     <string name="scanner_manual">Wpisz numer ręcznie</string>
     <string name="scanner_manual_hint">np. 000-123 albo link z etykiety</string>
@@ -915,4 +915,5 @@
     <string name="login_bad_api_key">Nieprawidłowy albo wygasły klucz API.</string>
     <string name="error_api_key_expired">Klucz API wygasł albo został usunięty. Zaloguj się ponownie.</string>
     <string name="settings_api_key_session">Zalogowano kluczem API. Wylogowanie usuwa klucz z telefonu, ale nie z serwera – unieważnisz go w Administracja → Konto → Klucze API.</string>
+    <string name="scanner_zoom">Przybliżenie %1$s×</string>
 </resources>
