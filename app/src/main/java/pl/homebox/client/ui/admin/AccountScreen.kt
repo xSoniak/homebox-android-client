@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.admin
 
 import pl.homebox.client.util.str
@@ -26,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
+import pl.homebox.client.ui.components.hideSecretFromAccessibility
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -263,20 +267,20 @@ private fun PasswordCard(busy: Boolean, changedCounter: Int, onChange: (String, 
     // Serwer przy zmianie hasła nie sprawdza długości (przy rejestracji – tak), pilnujemy tego sami.
     val tooShort = new.text.isNotEmpty() && new.text.length < LoginUiState.MIN_PASSWORD
     AdminCard(str(R.string.admin_change_password_title), str(R.string.admin_change_password_sub)) {
-        OutlinedSecureTextField(state = current, label = { Text(str(R.string.admin_current_password)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedSecureTextField(state = current, label = { Text(str(R.string.admin_current_password)) }, modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(current))
         OutlinedSecureTextField(
             state = new,
             label = { Text(str(R.string.admin_new_password)) },
             isError = tooShort,
             supportingText = if (tooShort) ({ Text(str(R.string.account_error_password_short)) }) else null,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(new),
         )
         OutlinedSecureTextField(
             state = repeat,
             label = { Text(str(R.string.admin_repeat_password)) },
             isError = mismatch,
             supportingText = if (mismatch) ({ Text(str(R.string.admin_passwords_differ)) }) else null,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(repeat),
         )
         Button(
             onClick = { onChange(current.text.toString(), new.text.toString()) },

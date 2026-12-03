@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.domain.model
 
 /** Stan tagu w oknie masowej edycji: mają go wszystkie zaznaczone, żaden albo tylko część. */

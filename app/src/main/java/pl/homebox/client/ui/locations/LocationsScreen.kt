@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.locations
 
+import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,7 +55,6 @@ import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.UnfoldLess
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -99,10 +102,10 @@ fun LocationsScreen(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
         floatingActionButton = {
-            if (!archiveTab) ExtendedFloatingActionButton(
+            if (!archiveTab) LabeledFab(
                 onClick = onAddLocation,
-                icon = { Icon(Icons.Outlined.AddLocationAlt, null) },
-                text = { Text(str(R.string.locations_new)) },
+                icon = Icons.Outlined.AddLocationAlt,
+                text = str(R.string.locations_new),
                 modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current),
             )
         },

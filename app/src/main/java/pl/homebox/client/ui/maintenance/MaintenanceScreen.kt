@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.maintenance
 
+import pl.homebox.client.ui.components.LabeledFab
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +38,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -127,10 +130,10 @@ fun MaintenanceScreen(
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
         floatingActionButton = {
             if (!global) {
-                ExtendedFloatingActionButton(
+                LabeledFab(
                     onClick = { creating = true },
-                    icon = { Icon(Icons.Outlined.Add, null) },
-                    text = { Text(str(R.string.maintenance_add)) },
+                    icon = Icons.Outlined.Add,
+                    text = str(R.string.maintenance_add),
                     modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current),
                 )
             }

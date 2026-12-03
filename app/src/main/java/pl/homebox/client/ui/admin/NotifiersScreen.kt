@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.admin
 
+import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,10 +114,10 @@ fun NotifiersScreen(onBack: () -> Unit) {
         onBack = onBack,
         snackbar = snackbar,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            LabeledFab(
                 onClick = { creating = true },
-                icon = { Icon(Icons.Outlined.Add, null) },
-                text = { Text(str(R.string.common_add)) },
+                icon = Icons.Outlined.Add,
+                text = str(R.string.common_add),
             )
         },
     ) {

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.data.offline
 
 import pl.homebox.client.util.str
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -113,12 +117,21 @@ class SyncManager @Inject constructor(
         scope.launch {
             entities.snapshotRefreshed.collect { startPrefetch(thumbnails = network.isUnmetered) }
         }
-        // Start aplikacji (zalogowany i z siecią) – zaległa kolejka + aktualna kopia.
+        // Aktualna kopia offline, gdy tylko jest sesja: przy starcie aplikacji (sesja odtworzona)
+        // i zaraz po zalogowaniu (też innym kontem) – wcześniej kopia pobierała się dopiero
+        // przy następnym uruchomieniu aplikacji.
+        scope.launch {
+            session.state.map { it is SessionState.LoggedIn }.distinctUntilChanged().filter { it }.collect {
+                // Najpierw zaległa kolejka, żeby kopia zawierała już wysłane zmiany.
+                if (store.hasPending()) syncNow()
+                entities.refreshSnapshot(minIntervalMs = 0)
+            }
+        }
+        // Start aplikacji (zalogowany i z siecią) – zaległa kolejka (kopię pobiera blok wyżej).
         scope.launch {
             if (session.state.value !is SessionState.LoggedIn) return@launch
             if (store.hasPending()) scheduleBackground()
             syncNow()
-            entities.refreshSnapshot(minIntervalMs = 0)
         }
     }
 

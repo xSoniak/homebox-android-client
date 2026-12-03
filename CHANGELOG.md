@@ -1,5 +1,27 @@
 # Changelog
 
+Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
+
+## 26.1.0
+- **Passwords hidden from accessibility services:** password and API-key fields used to expose the typed text to
+  any app with accessibility access (they were only masked on screen). They now report only dots, like standard
+  Android password fields – in every password field (sign-in, registration, Administration unlock, password
+  change, collection password prompts).
+- Invitation codes copied to the clipboard are marked as **sensitive** (Android 13+ hides them in the clipboard
+  preview and keyboards do not suggest them later).
+- App data (session, saved password, offline copy) is excluded from **phone-to-phone transfers** on Android 12+ too –
+  `allowBackup="false"` alone only covered cloud backups.
+- Fixed: right after signing in, the **offline copy was not downloaded** until the next app start (or until the
+  Locations tab was opened) – going offline straight after signing in left no offline data, and the inventory value
+  card stayed hidden.
+- Floating buttons (“Add”, “New location”, “Add here”, …) now have an accessible name – Material hid their label from
+  accessibility services.
+- **Screen tests** (`app/src/androidTest`): sign-in with password and API key, wrong password, adding an item,
+  adding an item offline and sending it when the connection is back – against a real HomeBox server; CI runs them
+  with the official HomeBox 0.27.1 binary.
+- **SPDX license headers** in all source files (checked in CI).
+- **Screenshots** in the README (English and Polish, demo data).
+
 ## 0.7.1
 - **Much better scanner:** codes are now read with zxing-cpp (Apache-2.0, still fully open source) instead of ZXing
   for Java. Labels seen at a steep angle are read reliably – in a test with tilted QR labels the old engine stopped

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import java.util.Properties
 
 // Silnik skanera kodów (gradle.properties: homebox.scanner, albo -Phomebox.scanner=… przy budowaniu):
@@ -36,8 +39,16 @@ android {
         applicationId = "pl.homebox.client"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.7.1"
+        versionCode = 10
+        // Numeracja RR.x.y: rok wydania (2026 → 26), wersja główna, poprawki.
+        versionName = "26.1.0"
+
+        // Testy ekranów (app/src/androidTest) z prawdziwym serwerem HomeBox – adres widziany z emulatora.
+        // Inny serwer: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.homeboxUrl=http://…
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["homeboxUrl"] = "http://10.0.2.2:7745"
+        // Każdy test zaczyna od czystej aplikacji (bez sesji i kopii offline).
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
 
     // Podpis wersji release. Własny klucz: plik keystore.properties w katalogu głównym
@@ -90,6 +101,10 @@ android {
         val dir = "src/testScanner${scannerEngine.replaceFirstChar { it.uppercase() }}/java"
         java.directories += dir
         kotlin.directories += dir
+    }
+
+    testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
 
     compileOptions {
@@ -178,4 +193,11 @@ dependencies {
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestUtil(libs.androidx.test.orchestrator)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

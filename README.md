@@ -8,6 +8,23 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 
 > Unofficial client – not affiliated with the HomeBox project.
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/en/01-login.png" width="200" alt="Sign-in screen">
+  <img src="docs/screenshots/en/02-items.png" width="200" alt="Item list with maintenance and value cards">
+  <img src="docs/screenshots/en/03-locations.png" width="200" alt="Location tree">
+  <img src="docs/screenshots/en/04-box.png" width="200" alt="Box contents">
+</p>
+<p>
+  <img src="docs/screenshots/en/05-item.png" width="200" alt="Item details">
+  <img src="docs/screenshots/en/06-item-details.png" width="200" alt="Purchase, warranty and maintenance">
+  <img src="docs/screenshots/en/08-label-preview.png" width="200" alt="QR label sheet preview">
+</p>
+
+<sub>Demo data. Item pictures: [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Apache-2.0).
+Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
+
 ## Features
 
 - **Two server addresses with automatic failover** – e.g. a LAN address and a public one.
@@ -73,6 +90,9 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 
 Download an APK from [Releases](../../releases) or build it yourself (below).
 
+Versions are numbered **YY.x.y**: the year of the release (`26` = 2026), the major version (new features) and
+fixes – e.g. `26.1.0`, `26.1.1`. Before that the app used `0.x` numbers (last: `0.7.1`); updating over them works normally.
+
 | File | For |
 |---|---|
 | `app-arm64-v8a-release.apk` | almost every phone from the last years – **recommended** |
@@ -99,6 +119,22 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 ./gradlew testDebugUnitTest   # unit tests
 ./gradlew assembleRelease     # APKs in app/build/outputs/apk/release/
 ```
+
+### Screen tests
+
+`app/src/androidTest` contains end-to-end tests that tap through the app like a user (password and API-key sign-in,
+wrong password, adding an item, adding an item offline and sending it later) against a **real HomeBox server**.
+They need a running emulator and a throw-away HomeBox 0.27+ server with registration enabled – the tests create
+their own account (`uitest@example.com`). **Never point them at a server with real data.**
+
+```bash
+# server on this computer, port 7745 (the emulator sees it as 10.0.2.2)
+./gradlew connectedDebugAndroidTest
+# another address:
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.homeboxUrl=http://10.0.2.2:3100
+```
+
+CI runs them on every push with the official HomeBox 0.27.1 binary (`.github/workflows/build.yml`).
 
 ### Release signing
 
@@ -148,6 +184,9 @@ ProGuard rules (`app/proguard-mlkit.pro`) are only included when it is selected.
 - Barcode recognition runs on the device; camera images are never sent anywhere.
 - No analytics, no third-party services – the app talks only to your HomeBox server.
 - Signing out deletes the token, the saved password and the offline copy.
+- Password and API-key fields expose only dots to accessibility services (other apps with that permission cannot
+  read what you type), invitation codes are copied to the clipboard marked as sensitive, and app data is excluded
+  from cloud backups and from phone-to-phone transfers.
 
 ## Architecture
 

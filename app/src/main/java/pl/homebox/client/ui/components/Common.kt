@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.components
 
 import pl.homebox.client.util.str
@@ -20,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -165,4 +171,25 @@ fun WarningBanner(text: String, modifier: Modifier = Modifier) {
     ) {
         Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
     }
+}
+
+/**
+ * Pływający przycisk z napisem. Material ukrywa napis `ExtendedFloatingActionButton` przed
+ * ułatwieniami dostępu, więc bez tego przycisk nie miałby nazwy (czytnik ekranu, testy).
+ */
+@Composable
+fun LabeledFab(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    expanded: Boolean = true,
+) {
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        expanded = expanded,
+        icon = { Icon(icon, null) },
+        text = { Text(text) },
+        modifier = modifier.semantics { contentDescription = text },
+    )
 }

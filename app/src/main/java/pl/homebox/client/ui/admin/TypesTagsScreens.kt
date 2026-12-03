@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.admin
 
+import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.background
@@ -29,7 +33,6 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,7 +94,7 @@ fun TypesScreen(onBack: () -> Unit) {
         onBack = onBack,
         snackbar = snackbar,
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text(str(R.string.admin_new_type)) })
+            LabeledFab(onClick = { creating = true }, icon = Icons.Outlined.Add, text = str(R.string.admin_new_type))
         },
     ) {
         val vm: TypesViewModel = hiltViewModel()
@@ -240,7 +243,7 @@ fun TagsScreen(onBack: () -> Unit) {
         onBack = onBack,
         snackbar = snackbar,
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { creating = true }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text(str(R.string.edit_new_tag)) })
+            LabeledFab(onClick = { creating = true }, icon = Icons.Outlined.Add, text = str(R.string.edit_new_tag))
         },
     ) {
         val vm: TagsViewModel = hiltViewModel()

@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.items
 
+import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.activity.compose.BackHandler
@@ -18,7 +22,6 @@ import pl.homebox.client.ui.labels.LabelSheet
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.foundation.lazy.LazyRow
@@ -193,11 +196,11 @@ fun ItemsScreen(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
         floatingActionButton = {
-            if (selected.isEmpty()) ExtendedFloatingActionButton(
+            if (selected.isEmpty()) LabeledFab(
                 onClick = onAdd,
                 expanded = fabExpanded,
-                icon = { Icon(Icons.Outlined.Add, null) },
-                text = { Text(str(R.string.common_add)) },
+                icon = Icons.Outlined.Add,
+                text = str(R.string.common_add),
                 modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current),
             )
         },

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Plik główny: tylko deklaruje wtyczki (ich wersje są w gradle/libs.versions.toml).
 plugins {
     alias(libs.plugins.android.application) apply false

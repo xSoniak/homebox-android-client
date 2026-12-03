@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.data.offline
 
 import android.content.Context
@@ -140,6 +143,9 @@ class OfflineStore @Inject constructor(
     ) { e, d, at -> OfflineStats(e, d, at?.let { runCatching { Instant.parse(it) }.getOrNull() }) }
 
     suspend fun hasSnapshot(): Boolean = kv.get(KEY_SNAPSHOT_AT) != null
+
+    /** Czas zapisu kopii offline – emituje przy każdym nowym pobraniu (także pierwszym po zalogowaniu). */
+    fun observeSnapshotAt(): Flow<String?> = kv.observe(KEY_SNAPSHOT_AT)
 
     // ------------------------------------------------------------------ odczyt
 

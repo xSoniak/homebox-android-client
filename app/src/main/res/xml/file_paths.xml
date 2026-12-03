@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <paths>
     <!-- Zdjęcia z aparatu przed wysłaniem na serwer. -->
     <cache-path name="photos" path="photos/" />

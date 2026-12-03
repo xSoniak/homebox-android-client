@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.items
 
 import pl.homebox.client.util.str
@@ -82,7 +85,7 @@ class ItemsViewModel @Inject constructor(
 
     init {
         // Karty odświeżają się po zmianie ustawień, danych w aplikacji i po pobraniu świeżej kopii.
-        val dataChanged = merge(repository.changes.map { }, repository.snapshotRefreshed).onStart { emit(Unit) }
+        val dataChanged = merge(repository.changes.map { }, overviewRepository.snapshotUpdates()).onStart { emit(Unit) }
         viewModelScope.launch {
             combine(settings.showValueSummary, settings.showMaintenance, dataChanged) { values, maint, _ -> values to maint }
                 .debounce(200)

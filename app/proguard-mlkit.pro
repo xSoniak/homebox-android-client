@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # Używane tylko przy homebox.scanner=mlkit (zob. app/build.gradle.kts).
 
 # ML Kit (skaner kodów): komponenty są wyszukiwane przez refleksję. Bez tych reguł

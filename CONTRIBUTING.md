@@ -19,6 +19,12 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - UI texts go to **both** `app/src/main/res/values/strings.xml` (English) and
   `app/src/main/res/values-pl/strings.xml` (Polish). Use `str(R.string.x)` / `plural(...)` from `util/Texts.kt`.
 - Pure logic (tree building, merging, parsing) belongs in `domain/` and should have unit tests.
+- Every source file starts with an SPDX header (CI checks it):
+  ```kotlin
+  // SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  ```
+  (`#` comments in `.py`/`.pro`/`.yml`/`.toml`/`.properties`, `<!-- … -->` in XML).
 - Never commit server addresses, credentials, tokens or signing keys. Use `example.com` / `192.168.1.10` in examples.
 
 ## Pull requests

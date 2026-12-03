@@ -1,5 +1,11 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.data.repository
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import pl.homebox.client.data.offline.NetworkStatus
 import pl.homebox.client.data.offline.OfflineStore
 import pl.homebox.client.data.remote.AdminApi
@@ -20,6 +26,12 @@ class OverviewRepository @Inject constructor(
     private val store: OfflineStore,
     private val network: NetworkStatus,
 ) {
+    /**
+     * Sygnał „kopia offline się zmieniła” odczytywany z bazy – nie gubi pierwszego pobrania po
+     * zalogowaniu (jednorazowe zdarzenie mogło przyjść, zanim ekran zaczął słuchać).
+     */
+    fun snapshotUpdates(): Flow<Unit> = store.observeSnapshotAt().distinctUntilChanged().map { }
+
     suspend fun values(): ValueOverview? {
         if (!store.hasSnapshot()) return null
         if (network.isOnline) {

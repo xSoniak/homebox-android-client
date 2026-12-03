@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.login
 
 import androidx.compose.foundation.selection.toggleable
@@ -53,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
+import pl.homebox.client.ui.components.hideSecretFromAccessibility
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -227,7 +231,7 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                         supportingText = { Text(str(R.string.login_api_key_hint)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         onKeyboardAction = { submit() },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(apiKeyState),
                     )
                 } else {
                     if (state.registering) {
@@ -276,7 +280,7 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                             imeAction = if (state.registering) ImeAction.Next else ImeAction.Done,
                         ),
                         onKeyboardAction = { if (!state.registering) submit() else focus.moveFocus(FocusDirection.Down) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(passwordState),
                     )
                     if (state.registering) {
                         OutlinedSecureTextField(
@@ -289,7 +293,7 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                                 { Text(str(R.string.admin_passwords_differ)) }
                             } else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(repeatState),
                         )
                         OutlinedTextField(
                             value = state.inviteCode,

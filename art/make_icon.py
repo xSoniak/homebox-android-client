@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """
 Generuje ikonę aplikacji z jednego opisu kształtów:
   art/logo.svg                                   – źródło (podgląd, README)
@@ -9,6 +12,11 @@ Robocik: własny rysunek tego projektu. Ikona – jak cały projekt – na licen
 Uruchom z katalogu głównego repozytorium:  python3 art/make_icon.py
 """
 import math, os
+
+# Nagłówki licencji w wygenerowanych plikach (ikona używa pudełka z logo HomeBox).
+SPDX_COPY = "SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors"
+SPDX_LOGO = "SPDX-FileCopyrightText: HomeBox logo (box) by lakotelman, https://github.com/sysadminsmedia/homebox"
+SPDX_LIC = "SPDX-License-Identifier: AGPL-3.0-or-later"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -120,6 +128,9 @@ def to_vector(mono):
 
     out = ['<?xml version="1.0" encoding="utf-8"?>',
            "<!-- Wygenerowane przez art/make_icon.py – nie edytuj ręcznie. -->",
+           f"<!-- {SPDX_COPY} -->",
+           f"<!-- {SPDX_LOGO} -->",
+           f"<!-- {SPDX_LIC} -->",
            '<vector xmlns:android="http://schemas.android.com/apk/res/android"',
            '    android:width="108dp" android:height="108dp"',
            f'    android:viewportWidth="{side:.0f}" android:viewportHeight="{side:.0f}">',
@@ -137,7 +148,8 @@ def to_vector(mono):
 
 
 if __name__ == "__main__":
-    open(os.path.join(ROOT, "art/logo.svg"), "w").write(to_svg())
+    open(os.path.join(ROOT, "art/logo.svg"), "w").write(
+        f"<!-- {SPDX_COPY} -->\n<!-- {SPDX_LOGO} -->\n<!-- {SPDX_LIC} -->\n" + to_svg())
     res = os.path.join(ROOT, "app/src/main/res/drawable")
     open(os.path.join(res, "ic_launcher_foreground.xml"), "w").write(to_vector(mono=False))
     open(os.path.join(res, "ic_launcher_monochrome.xml"), "w").write(to_vector(mono=True))

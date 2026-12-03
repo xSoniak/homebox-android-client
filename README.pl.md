@@ -7,6 +7,22 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 
 > Nieoficjalny klient – niezwiązany z projektem HomeBox.
 
+## Zrzuty ekranu
+
+<p>
+  <img src="docs/screenshots/pl/01-login.png" width="200" alt="Ekran logowania">
+  <img src="docs/screenshots/pl/02-items.png" width="200" alt="Lista przedmiotów z kartami konserwacji i wartości">
+  <img src="docs/screenshots/pl/03-locations.png" width="200" alt="Drzewo lokalizacji">
+  <img src="docs/screenshots/pl/04-box.png" width="200" alt="Zawartość pudełka">
+</p>
+<p>
+  <img src="docs/screenshots/pl/05-item.png" width="200" alt="Szczegóły przedmiotu">
+  <img src="docs/screenshots/pl/06-item-details.png" width="200" alt="Zakup, gwarancja i konserwacja">
+  <img src="docs/screenshots/pl/08-label-preview.png" width="200" alt="Podgląd arkusza etykiet QR">
+</p>
+
+<sub>Dane przykładowe. Obrazki przedmiotów: [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Apache-2.0).</sub>
+
 ## Co potrafi
 
 - Logowanie e-mailem i hasłem albo kluczem API (osobna opcja na ekranie logowania), dwa adresy serwera z automatycznym przełączaniem, bezpieczne przechowywanie tokena.
@@ -58,7 +74,7 @@ Wybierz **jeden** z dwóch sposobów.
 #### Sposób A – Android Studio (najprościej, z myszką)
 
 1. Pobierz i zainstaluj **Android Studio**: https://developer.android.com/studio
-2. Uruchom je, kliknij **Open** i wskaż folder `homebox-android`.
+2. Uruchom je, kliknij **Open** i wskaż folder `homebox-android-client`.
 3. Poczekaj, aż na dole zniknie pasek postępu „Gradle sync”. Za pierwszym razem pobiera się dużo plików, to potrwa kilka minut.
    Jeśli pojawi się prośba o doinstalowanie „Android SDK Platform 37.2”, kliknij link w komunikacie i zaakceptuj.
 4. Z menu wybierz **Build → Generate App Bundles or APKs → Build APK(s)**.
@@ -73,7 +89,7 @@ Wybierz **jeden** z dwóch sposobów.
 Potrzebujesz **JDK 17 lub nowszego** (np. Temurin 21) i **Android SDK** z platformą `android-37.2`.
 
 ```bash
-cd homebox-android
+cd homebox-android-client
 
 # raz: wskaż, gdzie jest Android SDK
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties
@@ -118,6 +134,10 @@ osobnym dla każdego typu procesora.
 ### Aktualizacja
 
 Zbuduj nowy APK i zainstaluj go **na wierzch** starej wersji. Dane, logowanie i kopia offline zostają.
+
+Numeracja wersji: **RR.x.y** – rok wydania (`26` = 2026, od stycznia 2027 – `27`), wersja główna (nowe funkcje)
+i poprawki, np. `26.1.0`, `26.1.1`. Wcześniejsze wersje miały numery `0.x` (ostatnia `0.7.1`) – aktualizacja z nich
+działa normalnie.
 
 > Bez konfiguracji wersja release jest podpisana kluczem debug z Twojego komputera (`~/.android/debug.keystore`).
 > Aktualizacja „na wierzch” działa tylko z tym samym kluczem. Własny klucz: skopiuj `keystore.properties.example`
@@ -351,7 +371,25 @@ Administracja wymaga połączenia z serwerem (nie działa offline).
 - **Hasło:** zapisywane tylko przy opcji „Zapamiętaj hasło”, zaszyfrowane tak samo. Wyłączenie opcji od razu usuwa hasło.
   Hasła nie ma w kodzie źródłowym.
 - **HTTP:** zwykłe HTTP jest dozwolone (dla adresu lokalnego). Aplikacja ostrzega, gdy adres spoza sieci lokalnej używa `http://`.
-- **Kopia zapasowa systemu:** wyłączona (`allowBackup=false`).
+- **Kopia zapasowa systemu:** wyłączona – dane aplikacji nie trafiają do kopii w chmurze ani nie są przenoszone
+  na nowy telefon (`allowBackup=false` i reguły dla Androida 12+).
+- **Ułatwienia dostępu:** pola hasła i klucza API pokazują innym aplikacjom (z uprawnieniem ułatwień dostępu) same
+  kropki, a nie wpisywany tekst.
+- **Schowek:** skopiowany kod zaproszenia jest oznaczony jako poufny – Android 13+ nie pokazuje go w podglądzie
+  schowka, a klawiatura nie podpowiada go później.
+
+### Testy ekranów
+
+W `app/src/androidTest` są testy, które klikają po aplikacji jak użytkownik: logowanie hasłem i kluczem API, złe hasło,
+dodanie przedmiotu, dodanie przedmiotu bez internetu i wysłanie po powrocie sieci. Działają z **prawdziwym serwerem
+HomeBox** – potrzebny jest włączony emulator i serwer testowy 0.27+ z włączoną rejestracją (testy same zakładają konto
+`uitest@example.com`). **Nigdy nie uruchamiaj ich na serwerze z prawdziwymi danymi.**
+
+```bash
+./gradlew connectedDebugAndroidTest   # serwer na tym komputerze, port 7745 (emulator widzi go jako 10.0.2.2)
+```
+
+Na GitHubie testy uruchamiają się same przy każdej zmianie, z oficjalnym serwerem HomeBox 0.27.1.
 
 ---
 

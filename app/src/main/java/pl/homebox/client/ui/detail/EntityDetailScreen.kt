@@ -1,5 +1,9 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.detail
 
+import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.plural
 import pl.homebox.client.util.str
 import pl.homebox.client.R
@@ -31,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -294,10 +297,10 @@ fun EntityDetailScreen(
             // Pudełko / lokalizacja: szybkie dodanie czegoś do środka (typ można zmienić w formularzu).
             val data = state.data
             if (data != null && data.isContainer && !selecting) {
-                ExtendedFloatingActionButton(
+                LabeledFab(
                     onClick = { onAddInside(data.entity.id, false) },
-                    icon = { Icon(Icons.Outlined.Add, null) },
-                    text = { Text(str(R.string.detail_add_here)) },
+                    icon = Icons.Outlined.Add,
+                    text = str(R.string.detail_add_here),
                     modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current),
                 )
             }

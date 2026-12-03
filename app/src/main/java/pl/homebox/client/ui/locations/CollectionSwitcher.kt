@@ -1,8 +1,9 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.locations
 
 import androidx.compose.foundation.clickable
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -27,6 +28,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.OutlinedSecureTextField
+import pl.homebox.client.ui.components.copySecretToClipboard
+import pl.homebox.client.ui.components.hideSecretFromAccessibility
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Visibility
@@ -464,7 +467,7 @@ private fun PasswordField(state: TextFieldState, wrong: Boolean, onEdited: () ->
                 )
             }
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(state),
     )
 }
 
@@ -687,8 +690,7 @@ private fun JoinDialog(working: Boolean, error: String?, onJoin: (String) -> Uni
 }
 
 private fun copyToClipboard(context: Context, text: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("HomeBox", text))
+    copySecretToClipboard(context, "HomeBox", text)
     Toast.makeText(context, context.getString(R.string.invite_copied), Toast.LENGTH_SHORT).show()
 }
 

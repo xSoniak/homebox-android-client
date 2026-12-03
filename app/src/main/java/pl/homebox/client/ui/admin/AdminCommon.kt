@@ -1,10 +1,11 @@
+// SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pl.homebox.client.ui.admin
 
 import pl.homebox.client.util.str
 import pl.homebox.client.R
-import android.content.ClipData
 import androidx.annotation.StringRes
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
+import pl.homebox.client.ui.components.copySecretToClipboard
+import pl.homebox.client.ui.components.hideSecretFromAccessibility
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -212,7 +215,7 @@ private fun UnlockPanel(vm: AdminLockViewModel) {
                 isError = error != null,
                 supportingText = error?.let { e -> { Text(e) } },
                 onKeyboardAction = { vm.unlock(password.text.toString()) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().hideSecretFromAccessibility(password),
             )
             Button(
                 onClick = { vm.unlock(password.text.toString()) },
@@ -461,7 +464,7 @@ fun SecretDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
-                        copyToClipboard(context, title, secret)
+                        copySecretToClipboard(context, title, secret)
                         copied = true
                     }) {
                         Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
@@ -480,9 +483,6 @@ fun SecretDialog(
     )
 }
 
-fun copyToClipboard(context: Context, label: String, text: String) {
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text))
-}
 
 fun shareText(context: Context, text: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
