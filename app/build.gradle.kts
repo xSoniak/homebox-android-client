@@ -39,9 +39,9 @@ android {
         applicationId = "pl.homebox.client"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
+        versionCode = 13
         // Numeracja RR.x.y: rok wydania (2026 → 26), wersja główna, poprawki.
-        versionName = "26.1.2"
+        versionName = "26.1.3"
 
         // Testy ekranów (app/src/androidTest) z prawdziwym serwerem HomeBox – adres widziany z emulatora.
         // Inny serwer: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.homeboxUrl=http://…

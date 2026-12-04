@@ -2,6 +2,11 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.3
+- **Draggable tab pill:** the highlighted pill in the navigation bar can be dragged with a finger along the bar
+  (bottom bar in portrait, side bar in landscape). While dragging it shrinks to icon size and the phone ticks on each
+  tab; letting go opens the tab under the finger. Tapping a tab works as before.
+
 ## 26.1.2
 - **Backups download and restore in the background:** leaving the app no longer interrupts a large backup (a few
   hundred MB take minutes). Progress is shown in a notification, and when it finishes a notification says where the

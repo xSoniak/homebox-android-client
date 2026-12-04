@@ -176,6 +176,8 @@ Nie musisz wpisywać `http://`. Adres IP dostanie `http://`, a domena `https://`
 - **Telefon w pionie:** na dole pływa półprzezroczysta kapsuła z zakładkami, a treść przewija się pod nią.
   Okrągły przycisk 🔍 obok przenosi do listy i od razu ustawia kursor w polu wyszukiwania.
 - **Poziomo lub na tablecie:** ta sama kapsuła stoi pionowo przy lewej krawędzi.
+- **Przeciąganie pastylki:** zaznaczoną zakładkę można przesunąć palcem wzdłuż kapsuły – telefon lekko „tyka”
+  przy każdej zakładce, a po puszczeniu otwiera się ta pod palcem. Zwykłe stuknięcie działa jak dawniej.
 
 ### Dodawanie rzeczy do pudełka lub pokoju
 
