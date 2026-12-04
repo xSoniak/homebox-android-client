@@ -20,6 +20,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import okio.BufferedSink
 import pl.homebox.client.R
+import pl.homebox.client.data.files.BackgroundTransfers
 import pl.homebox.client.di.ApplicationScope
 import pl.homebox.client.util.str
 import pl.homebox.client.util.toUserMessage
@@ -47,6 +48,7 @@ class BackupRestore @Inject constructor(
     @ApplicationContext private val context: Context,
     private val collections: CollectionRepository,
     @ApplicationScope private val scope: CoroutineScope,
+    private val background: BackgroundTransfers,
 ) {
     private val _state = MutableStateFlow<RestoreState?>(null)
     val state: StateFlow<RestoreState?> = _state.asStateFlow()
@@ -68,6 +70,7 @@ class BackupRestore @Inject constructor(
         val (fileName, size) = describe(uri)
         val total = size ?: -1L
         _state.value = RestoreState.Uploading(0, total)
+        background.start()
         job = scope.launch {
             try {
                 val body = UriRequestBody(context, uri, total) { sent ->

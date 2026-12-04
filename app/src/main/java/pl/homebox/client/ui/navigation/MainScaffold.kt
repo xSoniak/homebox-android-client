@@ -3,6 +3,9 @@
 
 package pl.homebox.client.ui.navigation
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.navigation.compose.currentBackStackEntryAsState
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.layout.Box
@@ -48,7 +51,6 @@ import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,7 +110,7 @@ private val topLevelDestinations = listOf(
 @Composable
 fun MainScaffold() {
     val navController = rememberNavController()
-    val backStack by navController.currentBackStack.collectAsState()
+    val currentEntry by navController.currentBackStackEntryAsState()
     val hazeState = rememberHazeState()
 
     // Kliknięcie „Szukaj”: ekran listy ustawi kursor w polu wyszukiwania i „zużyje” prośbę,
@@ -138,11 +140,15 @@ fun MainScaffold() {
     // Zaznaczona zakładka = najwyższy ekran główny na stosie
     // (szczegóły otwarte z listy przedmiotów zostawiają zaznaczone „Przedmioty”).
     // Formularz edycji zajmuje cały ekran – bez pływającego paska (i tak zasłoniłaby go klawiatura).
-    val showBar = backStack.lastOrNull()?.destination?.hasRoute(EntityEditRoute::class) != true
+    // (Wcześniej liczone z całego stosu `navController.currentBackStack` – to API wewnętrzne biblioteki,
+    // które może zniknąć przy aktualizacji. Teraz pamiętamy ostatni ekran główny.)
+    val currentDestination = currentEntry?.destination
+    val showBar = currentDestination?.hasRoute(EntityEditRoute::class) != true
 
-    val selectedIndex = backStack.asReversed().firstNotNullOfOrNull { entry ->
-        topLevelDestinations.indexOfFirst { entry.destination.hasRoute(it.routeClass) }.takeIf { it >= 0 }
-    } ?: 0
+    var lastTopIndex by rememberSaveable { mutableIntStateOf(0) }
+    val topIndex = currentDestination?.let { d -> topLevelDestinations.indexOfFirst { d.hasRoute(it.routeClass) } } ?: -1
+    val selectedIndex = if (topIndex >= 0) topIndex else lastTopIndex
+    SideEffect { lastTopIndex = selectedIndex }
 
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current

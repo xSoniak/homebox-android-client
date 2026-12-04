@@ -35,6 +35,10 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest
 
+      # Błędy lint (np. API niedostępne na starszych Androidach) zatrzymują budowanie.
+      - name: Lint
+        run: ./gradlew lintRelease
+
       - name: Build release APKs
         run: ./gradlew assembleRelease
 
@@ -42,6 +46,12 @@ jobs:
         with:
           name: apk
           path: app/build/outputs/apk/release/*.apk
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-release.html
 
   # Testy ekranów (app/src/androidTest): emulator + oficjalny serwer HomeBox na tej samej maszynie.
   ui-tests:

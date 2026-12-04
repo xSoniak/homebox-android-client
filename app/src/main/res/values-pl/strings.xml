@@ -921,4 +921,11 @@
     <string name="downloads_show_folder">Pokaż w Pobranych</string>
     <string name="downloads_permission_denied">Bez zgody na zapis w pamięci plik nie trafi do „Pobranych”.</string>
     <string name="attachment_save">Zapisz w Pobranych</string>
+    <string name="transfer_channel">Kopie zapasowe i pobieranie</string>
+    <string name="transfer_restoring">Przywracanie kopii zapasowej</string>
+    <string name="transfer_percent">%1$d%%</string>
+    <string name="background_transfers_title">Pobieranie i przywracanie w tle</string>
+    <string name="background_transfers_on">Trwa dalej po wyjściu z aplikacji, postęp widać w powiadomieniach.</string>
+    <string name="background_transfers_off">Wyłączone – nie zamykaj aplikacji, dopóki pobieranie lub przywracanie się nie skończy.</string>
+    <string name="background_transfers_running">Trwa w tle – postęp w powiadomieniach.</string>
 </resources>

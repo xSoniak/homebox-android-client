@@ -25,24 +25,40 @@ import pl.homebox.client.data.files.SavedFile
 import pl.homebox.client.util.str
 
 /**
- * Zapis do „Pobranych”: na Androidzie 10+ od razu, na 8–9 najpierw zgoda na zapis w pamięci.
- * Zwraca funkcję, której podaje się czynność do wykonania po uzyskaniu zgody.
+ * Zgody potrzebne przed pobieraniem do „Pobranych” / przywracaniem kopii. Zwraca funkcję, której
+ * podaje się czynność; wykona się po pytaniu o zgodę (albo od razu, gdy pytać nie trzeba).
+ *
+ * - Android 8–9: zapis w pamięci (bez niego plik nie trafi do „Pobranych”).
+ * - Android 13+ i [askNotifications]: powiadomienia (postęp pobierania w tle). Odmowa nie blokuje
+ *   czynności – wtedy po prostu nie widać powiadomienia. Pytamy najwyżej raz na wizytę na ekranie.
  */
 @Composable
-fun rememberDownloadsAccess(): (() -> Unit) -> Unit {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return { it() }
+fun rememberDownloadsAccess(askNotifications: Boolean = false): (() -> Unit) -> Unit {
     val context = LocalContext.current
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    var askedNotifications by remember { mutableStateOf(false) }
+    val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) pending?.invoke()
         else Toast.makeText(context, str(R.string.downloads_permission_denied), Toast.LENGTH_LONG).show()
         pending = null
     }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        pending?.invoke()
+        pending = null
+    }
     return { action ->
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-        if (granted) action() else {
-            pending = action
-            launcher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        fun granted(permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        when {
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !granted(Manifest.permission.WRITE_EXTERNAL_STORAGE) -> {
+                pending = action
+                storage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+            Build.VERSION.SDK_INT >= 33 && askNotifications && !askedNotifications && !granted(Manifest.permission.POST_NOTIFICATIONS) -> {
+                askedNotifications = true
+                pending = action
+                notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> action()
         }
     }
 }

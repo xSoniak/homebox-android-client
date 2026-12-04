@@ -858,4 +858,11 @@
     <string name="downloads_show_folder">Show in Downloads</string>
     <string name="downloads_permission_denied">Without storage permission the file cannot be saved to “Downloads”.</string>
     <string name="attachment_save">Save to Downloads</string>
+    <string name="transfer_channel">Backups and downloads</string>
+    <string name="transfer_restoring">Restoring a backup</string>
+    <string name="transfer_percent">%1$d%%</string>
+    <string name="background_transfers_title">Download and restore in the background</string>
+    <string name="background_transfers_on">Continues after you leave the app, with progress in notifications.</string>
+    <string name="background_transfers_off">Off – keep the app open until the download or restore finishes.</string>
+    <string name="background_transfers_running">Continues in the background – progress in notifications.</string>
 </resources>

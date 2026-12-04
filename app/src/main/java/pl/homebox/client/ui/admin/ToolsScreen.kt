@@ -3,6 +3,11 @@
 
 package pl.homebox.client.ui.admin
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Switch
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import pl.homebox.client.data.local.SettingsRepository
 import androidx.annotation.StringRes
 import pl.homebox.client.util.str
 import pl.homebox.client.R
@@ -76,7 +81,17 @@ class ToolsViewModel @Inject constructor(
     private val restorer: BackupRestore,
     private val lock: AdminLock,
     private val saver: DownloadsSaver,
+    private val settings: SettingsRepository,
 ) : AdminViewModel(lock) {
+    /** Pobieranie i przywracanie kopii w tle (usługa z powiadomieniem); domyślnie włączone. */
+    val backgroundTransfers: StateFlow<Boolean> =
+        settings.backgroundTransfers.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setBackgroundTransfers(enabled: Boolean) {
+        lock.touch()
+        viewModelScope.launch { settings.setBackgroundTransfers(enabled) }
+    }
+
     /** Pobieranie pliku do „Pobranych” (trwa także po wyjściu z ekranu). */
     val saving: StateFlow<SaveState?> = saver.state
 
@@ -188,7 +203,8 @@ fun ToolsScreen(onBack: () -> Unit) {
         val today = LocalDate.now().toString()
         val saving by vm.saving.collectAsStateWithLifecycle()
         val savingNow = saving is SaveState.Running
-        val withAccess = rememberDownloadsAccess()
+        val background by vm.backgroundTransfers.collectAsStateWithLifecycle()
+        val withAccess = rememberDownloadsAccess(askNotifications = background)
 
         AdminContent(vm) {
             AdminCard(str(R.string.admin_export_title), str(R.string.admin_export_sub)) {
@@ -210,7 +226,7 @@ fun ToolsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     Text(str(R.string.admin_bom))
                 }
-                saving?.takeIf { !it.fileName.endsWith(".zip") }?.let { SaveProgress(it, onDismiss = vm::dismissSaving) }
+                saving?.takeIf { !it.fileName.endsWith(".zip") }?.let { SaveProgress(it, background, onDismiss = vm::dismissSaving) }
                 Text(
                     str(R.string.admin_on_website),
                     style = MaterialTheme.typography.bodySmall,
@@ -219,6 +235,8 @@ fun ToolsScreen(onBack: () -> Unit) {
             }
 
             AdminCard(str(R.string.admin_backups), str(R.string.admin_backups_sub)) {
+                BackgroundSwitch(checked = background, onChange = vm::setBackgroundTransfers)
+                HorizontalDivider()
                 if (exports.isEmpty()) {
                     Text(str(R.string.admin_no_backups), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -272,8 +290,8 @@ fun ToolsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.width(6.dp))
                     Text(str(R.string.backup_restore_button))
                 }
-                saving?.takeIf { it.fileName.endsWith(".zip") }?.let { SaveProgress(it, onDismiss = vm::dismissSaving) }
-                restore?.let { RestoreProgress(it, onDismiss = vm::dismissRestore) }
+                saving?.takeIf { it.fileName.endsWith(".zip") }?.let { SaveProgress(it, background, onDismiss = vm::dismissSaving) }
+                restore?.let { RestoreProgress(it, background, onDismiss = vm::dismissRestore) }
             }
 
             AdminCard(str(R.string.admin_repairs), str(R.string.admin_repairs_sub)) {
@@ -316,7 +334,7 @@ fun ToolsScreen(onBack: () -> Unit) {
                 defaultName = remember(uri) { defaultRestoreName(fileName) },
                 onConfirm = { name ->
                     restoreUri = null
-                    vm.startRestore(uri, name)
+                    withAccess { vm.startRestore(uri, name) }
                 },
                 onDismiss = { restoreUri = null },
             )
@@ -396,7 +414,7 @@ private fun RestoreDialog(fileLabel: String, defaultName: String, onConfirm: (St
 }
 
 @Composable
-private fun RestoreProgress(state: RestoreState, onDismiss: () -> Unit) {
+private fun RestoreProgress(state: RestoreState, background: Boolean, onDismiss: () -> Unit) {
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (state) {
@@ -409,12 +427,12 @@ private fun RestoreProgress(state: RestoreState, onDismiss: () -> Unit) {
                     Text(str(R.string.backup_restore_uploading_size, formatBytes(state.sent)), style = MaterialTheme.typography.bodyMedium)
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                Text(str(R.string.backup_restore_keep_open), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(keepOpenHint(background), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is RestoreState.Processing -> {
                 Text(str(R.string.backup_restore_processing, state.progress), style = MaterialTheme.typography.bodyMedium)
                 LinearProgressIndicator(progress = { state.progress / 100f }, modifier = Modifier.fillMaxWidth())
-                Text(str(R.string.backup_restore_keep_open), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(keepOpenHint(background), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is RestoreState.Done -> {
                 Text(str(R.string.backup_restore_done, state.collectionName), style = MaterialTheme.typography.bodyMedium)
@@ -430,7 +448,7 @@ private fun RestoreProgress(state: RestoreState, onDismiss: () -> Unit) {
 
 /** Postęp i wynik pobierania do „Pobranych” – z przyciskami „Otwórz” i „Pokaż w Pobranych”. */
 @Composable
-private fun SaveProgress(state: SaveState, onDismiss: () -> Unit) {
+private fun SaveProgress(state: SaveState, background: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -443,6 +461,9 @@ private fun SaveProgress(state: SaveState, onDismiss: () -> Unit) {
                 } else {
                     Text(str(R.string.downloads_progress_size, state.fileName, formatBytes(state.done)), style = MaterialTheme.typography.bodyMedium)
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                if (state.fileName.endsWith(".zip")) {
+                    Text(keepOpenHint(background), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             is SaveState.Done -> {
@@ -460,5 +481,30 @@ private fun SaveProgress(state: SaveState, onDismiss: () -> Unit) {
                 TextButton(onClick = onDismiss) { Text(str(R.string.common_ok)) }
             }
         }
+    }
+}
+
+/** Podpowiedź pod paskiem postępu kopii: w tle – postęp w powiadomieniach; bez tła – nie zamykaj aplikacji. */
+private fun keepOpenHint(background: Boolean): String =
+    str(if (background) R.string.background_transfers_running else R.string.backup_restore_keep_open)
+
+/** Przełącznik „Pobieranie i przywracanie w tle” na górze sekcji kopii zapasowych. */
+@Composable
+private fun BackgroundSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(str(R.string.background_transfers_title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                str(if (checked) R.string.background_transfers_on else R.string.background_transfers_off),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

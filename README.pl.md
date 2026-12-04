@@ -332,7 +332,7 @@ Odblokowanie trwa 10 minut od ostatniej czynności i znika po ponad 2 minutach p
 | **Powiadomienia** | adresy Shoutrrr (ntfy, Telegram, Discord, Gotify, e-mail…): dodawanie, edycja, włącz/wyłącz, test, usuwanie |
 | **Typy obiektów** | dodawanie, zmiana nazwy, oznaczenie jako lokalizacja, usuwanie |
 | **Tagi** | nazwa, kolor, tag nadrzędny (drzewo tagów), usuwanie |
-| **Narzędzia** | eksport przedmiotów CSV i zestawienie (bill of materials) do „Pobranych” (pod prawdziwą nazwą pliku, z przyciskami „Otwórz” i „Pokaż w Pobranych”); kopie zapasowe ZIP (tworzenie, pobieranie do „Pobranych”, usuwanie, **przywracanie z pliku** – do nowej kolekcji, obecne dane się nie zmieniają); naprawy danych (numery zasobu, miniatury, zdjęcia główne, daty, identyfikatory importu); wyczyszczenie inwentarza – wszystkie przedmioty **i lokalizacje** (trzeba wpisać „USUŃ”, można też „usun”) |
+| **Narzędzia** | eksport przedmiotów CSV i zestawienie (bill of materials) do „Pobranych” (pod prawdziwą nazwą pliku, z przyciskami „Otwórz” i „Pokaż w Pobranych”); kopie zapasowe ZIP (tworzenie, pobieranie do „Pobranych” – także w tle, z postępem w powiadomieniu; przełącznik „Pobieranie i przywracanie w tle”, usuwanie, **przywracanie z pliku** – do nowej kolekcji, obecne dane się nie zmieniają); naprawy danych (numery zasobu, miniatury, zdjęcia główne, daty, identyfikatory importu); wyczyszczenie inwentarza – wszystkie przedmioty **i lokalizacje** (trzeba wpisać „USUŃ”, można też „usun”) |
 
 Zostają na stronie: import CSV i szablony.
 Administracja wymaga połączenia z serwerem (nie działa offline).

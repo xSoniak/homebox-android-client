@@ -2,6 +2,18 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.2
+- **Backups download and restore in the background:** leaving the app no longer interrupts a large backup (a few
+  hundred MB take minutes). Progress is shown in a notification, and when it finishes a notification says where the
+  file is (tap to open it / the Downloads folder) or that the restore is done. Uses a foreground service
+  (`dataSync`); Android 13+ asks for permission to show notifications the first time – without it the transfer still
+  continues, only the progress is not visible.
+- New switch in **Administration → Tools → Backups: “Download and restore in the background”** (on by default).
+  Off = no background service; the app has to stay open until the transfer finishes.
+- Navigation: the selected tab is no longer read from an internal Navigation-library API (could break on a library
+  update); behaviour is unchanged.
+- CI: Android lint runs on every build and stops it on errors.
+
 ## 26.1.1
 - Fixed: **backups and CSV exports were hard to find or did not arrive.** They were handed to the system download
   manager, which runs outside the app: it shows the file under a title (“HomeBox backup”) instead of its name, does

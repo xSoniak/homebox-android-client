@@ -68,6 +68,7 @@ class DownloadsSaver @Inject constructor(
     client: OkHttpClient,
     private val network: NetworkStatus,
     @ApplicationScope private val scope: CoroutineScope,
+    private val background: BackgroundTransfers,
 ) {
     // Eksport CSV serwer składa chwilę, a duża kopia ZIP płynie długo – dłuższy limit na odczyt.
     private val client = client.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
@@ -80,11 +81,13 @@ class DownloadsSaver @Inject constructor(
 
     /**
      * Pobiera `path` z serwera (np. `api/v1/group/exports/{id}/download`) do „Pobranych”.
-     * Działa w zasięgu aplikacji – nie przerywa się po wyjściu z ekranu; postęp w [state].
+     * Działa w zasięgu aplikacji – nie przerywa się po wyjściu z ekranu; postęp w [state]. Gdy włączone
+     * „w tle”, [TransferService] trzyma aplikację przy życiu także po jej zamknięciu (powiadomienie z postępem).
      */
     fun download(path: String, fileName: String, mimeType: String) {
         if (isRunning) return
         _state.value = SaveState.Running(fileName, 0, -1)
+        background.start()
         job = scope.launch {
             _state.value = try {
                 SaveState.Done(fetch(path, fileName, mimeType))

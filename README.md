@@ -74,7 +74,7 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
   from the Locations tab (creating and deleting require your password).
 - **Server administration** (re-authentication with your password): profile, password, API keys,
   sessions, collection name and currency, members, invitations, notifiers (Shoutrrr), object types,
-  tags (colours, parent tags), CSV export, bill of materials, backups (create, download to Downloads, delete, restore from a file
+  tags (colours, parent tags), CSV export, bill of materials, backups (create, download to Downloads – also in the background with a progress notification, can be turned off – delete, restore from a file
   into a new collection), data-repair actions.
 - **Languages:** English and Polish – *System* (default) / *Polski* / *English* in Settings.
 - **Floating “glass” navigation bar**, light/dark theme, Material You colours, phones and tablets,

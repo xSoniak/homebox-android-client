@@ -55,6 +55,7 @@ class SettingsRepository @Inject constructor(
         val BACKGROUND_SYNC = booleanPreferencesKey("background_sync")
         val SHOW_VALUE_SUMMARY = booleanPreferencesKey("show_value_summary")
         val SHOW_MAINTENANCE = booleanPreferencesKey("show_maintenance")
+        val BACKGROUND_TRANSFERS = booleanPreferencesKey("background_transfers")
     }
 
     private val prefs: Flow<Preferences> = dataStore.data.catch { e ->
@@ -92,6 +93,16 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setBackgroundSync(enabled: Boolean) {
         dataStore.edit { it[Keys.BACKGROUND_SYNC] = enabled }
+    }
+
+    /**
+     * Pobieranie kopii zapasowych / eksportów i przywracanie kopii trwa dalej po wyjściu z aplikacji
+     * (usługa z powiadomieniem o postępie). Wyłączone = aplikacja musi zostać otwarta do końca.
+     */
+    val backgroundTransfers: Flow<Boolean> = prefs.map { it[Keys.BACKGROUND_TRANSFERS] ?: true }.distinctUntilChanged()
+
+    suspend fun setBackgroundTransfers(enabled: Boolean) {
+        dataStore.edit { it[Keys.BACKGROUND_TRANSFERS] = enabled }
     }
 
     /** Karta z wartością inwentarza nad listą przedmiotów (domyślnie wyłączona). */
