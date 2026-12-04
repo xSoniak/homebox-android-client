@@ -72,6 +72,8 @@ class AppFlowTest {
         waitFor(button(R.string.login_sign_in))
         field(R.string.server_primary).performTextReplacement(TestServer.url)
         compose.onNode(hasClickAction() and hasText(str(R.string.login_method_api_key))).performClick()
+        // Pole klucza pojawia się dopiero po przełączeniu – na wolnym emulatorze (CI) z opóźnieniem.
+        waitFor(hasSetTextAction() and hasText(str(R.string.login_api_key)))
         // Wklejony klucz bywa z przedrostkiem „Bearer ” – aplikacja sama go zdejmuje.
         field(R.string.login_api_key).performTextInput("Bearer $key")
         compose.onNode(button(R.string.login_sign_in)).performScrollTo().performClick()
