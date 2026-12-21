@@ -83,11 +83,18 @@ object TestServer {
 
     /** Nazwy przedmiotów konta pasujących do [query] (tak jak wyszukiwarka HomeBox). */
     fun itemNames(account: Account, query: String): List<String> {
+        return items(token(account), query).map { it.getString("name") }
+    }
+
+    fun quantity(token: String, name: String): Double? =
+        items(token, name).singleOrNull { it.getString("name") == name }?.getDouble("quantity")
+
+    private fun items(token: String, query: String): List<JSONObject> {
         val q = URLEncoder.encode(query, "UTF-8")
-        val (code, text) = request("GET", "api/v1/entities?page=1&pageSize=50&q=$q", token = token(account))
+        val (code, text) = request("GET", "api/v1/entities?page=1&pageSize=50&q=$q", token = token)
         check(code == 200) { "Lista przedmiotów: $code $text" }
         val items = JSONObject(text).getJSONArray("items")
-        return (0 until items.length()).map { items.getJSONObject(it).getString("name") }
+        return (0 until items.length()).map { items.getJSONObject(it) }
     }
 
     private fun request(method: String, path: String, body: String? = null, token: String? = null): Pair<Int, String> {

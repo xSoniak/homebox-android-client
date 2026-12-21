@@ -129,14 +129,14 @@ class DownloadsSaver @Inject constructor(
     private fun write(fileName: String, mimeType: String, input: InputStream, total: Long, onProgress: (Long) -> Unit): SavedFile {
         val name = safeName(fileName)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            writeMediaStore(name, mimeType, input, onProgress)
+            writeMediaStore(name, mimeType, input, total, onProgress)
         } else {
-            writeLegacy(name, mimeType, input, onProgress)
+            writeLegacy(name, mimeType, input, total, onProgress)
         }.also { if (total > 0) onProgress(total) }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun writeMediaStore(name: String, mimeType: String, input: InputStream, onProgress: (Long) -> Unit): SavedFile {
+    private fun writeMediaStore(name: String, mimeType: String, input: InputStream, total: Long, onProgress: (Long) -> Unit): SavedFile {
         val resolver = context.contentResolver
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val values = ContentValues().apply {
@@ -149,8 +149,9 @@ class DownloadsSaver @Inject constructor(
         val uri = resolver.insert(collection, values) ?: throw IOException("MediaStore")
         try {
             val out = resolver.openOutputStream(uri) ?: throw IOException("MediaStore")
-            out.use { copy(input, it, onProgress) }
-            resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            out.use { copyVerified(input, it, total, onProgress) }
+            val published = resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+            if (published != 1) throw IOException("MediaStore")
         } catch (e: Throwable) {
             runCatching { resolver.delete(uri, null, null) }
             throw e
@@ -162,30 +163,18 @@ class DownloadsSaver @Inject constructor(
     }
 
     @Suppress("DEPRECATION")
-    private fun writeLegacy(name: String, mimeType: String, input: InputStream, onProgress: (Long) -> Unit): SavedFile {
+    private fun writeLegacy(name: String, mimeType: String, input: InputStream, total: Long, onProgress: (Long) -> Unit): SavedFile {
         val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
         val target = uniqueFile(dir, name)
-        val tmp = File(dir, ".${target.name}.part")
+        val tmp = File.createTempFile(".homebox-", ".part", dir)
         try {
-            tmp.outputStream().use { copy(input, it, onProgress) }
+            tmp.outputStream().use { copyVerified(input, it, total, onProgress) }
             if (!tmp.renameTo(target)) throw IOException(target.path)
         } finally {
             tmp.delete()
         }
         MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mimeType), null)
         return SavedFile(target.name, fileUri(context, target), mimeType)
-    }
-
-    private fun copy(input: InputStream, out: OutputStream, onProgress: (Long) -> Unit) {
-        val buffer = ByteArray(64 * 1024)
-        var done = 0L
-        while (true) {
-            val n = input.read(buffer)
-            if (n < 0) break
-            out.write(buffer, 0, n)
-            done += n
-            onProgress(done)
-        }
     }
 
     companion object {
@@ -204,5 +193,33 @@ class DownloadsSaver @Inject constructor(
             while (file.exists()) file = File(dir, "$base (${i++})$ext")
             return file
         }
+    }
+}
+
+/** Nie publikuj pliku, jeżeli strumień skończył się przed deklarowaną długością. */
+internal fun copyVerified(input: InputStream, out: OutputStream, expected: Long, onProgress: (Long) -> Unit = {}) {
+    val buffer = ByteArray(64 * 1024)
+    var done = 0L
+    while (true) {
+        val n = input.read(buffer)
+        if (n < 0) break
+        done += n
+        if (expected >= 0 && done > expected) throw IncompleteTransferException()
+        out.write(buffer, 0, n)
+        onProgress(done)
+    }
+    if (expected >= 0 && done != expected) throw IncompleteTransferException()
+}
+
+internal class IncompleteTransferException : IOException()
+
+/** Zastąp poprzednią kopię dopiero po odebraniu całości. */
+internal fun replaceCachedFile(target: File, input: InputStream, expected: Long) {
+    val tmp = File.createTempFile(".homebox-", ".part", target.parentFile)
+    try {
+        tmp.outputStream().use { copyVerified(input, it, expected) }
+        if (!tmp.renameTo(target)) throw IOException("rename")
+    } finally {
+        tmp.delete()
     }
 }

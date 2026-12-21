@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Polski – plik generowany, kolejność alfabetyczna kluczy. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="admin_account">Konto</string>
     <string name="admin_account_sub">Profil, hasło, klucze API, sesje</string>
     <string name="admin_action_done">Gotowe – zmienionych obiektów: %1$d</string>
@@ -34,7 +34,12 @@
     <string name="admin_currency_search">np. PLN, euro, Poland</string>
     <string name="admin_current_password">Obecne hasło</string>
     <string name="admin_danger_zone">Strefa niebezpieczna</string>
-    <string name="admin_days">%1$d dni</string>
+    <plurals name="admin_days">
+        <item quantity="one">%1$d dzień</item>
+        <item quantity="few">%1$d dni</item>
+        <item quantity="many">%1$d dni</item>
+        <item quantity="other">%1$d dni</item>
+    </plurals>
     <string name="admin_delete_account">Usuń konto</string>
     <string name="admin_delete_account_note">Usunięcie konta jest nieodwracalne. Jeśli jesteś jedynym członkiem kolekcji, przepadną też wszystkie jej dane.</string>
     <string name="admin_delete_account_text">Konto %1$s zostanie trwale usunięte z serwera. Tego nie da się cofnąć.</string>
@@ -100,7 +105,6 @@
     <string name="admin_notifiers_intro">HomeBox wysyła przypomnienia (np. o kończącej się gwarancji lub konserwacji) przez usługi takie jak ntfy, Telegram, Discord, Gotify czy e-mail. Adres podaje się w formacie Shoutrrr, np. ntfy://ntfy.sh/moj-temat albo telegram://TOKEN@telegram?chats=ID.</string>
     <string name="admin_notifiers_sub">Powiadomienia o gwarancjach i konserwacji</string>
     <string name="admin_on_website">Import CSV – na stronie HomeBox.</string>
-    <string name="admin_one_day">1 dzień</string>
     <string name="admin_one_year">1 rok</string>
     <string name="admin_parent_tag">Tag nadrzędny</string>
     <string name="admin_password_changed">Hasło zmienione</string>
@@ -239,7 +243,7 @@
     <string name="detail_partial_note">Bez połączenia: w telefonie są tylko podstawowe dane. Pełne szczegóły pobierzesz w Ustawieniach → Tryb offline.</string>
     <string name="detail_pending_note">Zmiany zapisane w telefonie – wyślą się, gdy wróci połączenie.</string>
     <string name="detail_pending_photos">Zdjęcia czekające na wysłanie (%1$d)</string>
-    <string name="detail_photos_failed">Nie wysłano %1$d z %2$d: %3$s</string>
+    <string name="detail_photos_failed">Niewysłane zdjęcia: %1$d z %2$d. %3$s</string>
     <string name="detail_photos_queued">Brak połączenia – zdjęcia zapisane w telefonie, wyślą się same</string>
     <string name="detail_price">Cena</string>
     <string name="detail_primary_set">Ustawiono jako zdjęcie główne</string>
@@ -279,7 +283,7 @@
     <string name="edit_not_set">nie ustawiono</string>
     <string name="edit_partial_warning">Brak połączenia, a pełne dane tego obiektu nie są zapisane w telefonie. Na serwer trafią tylko pola, które teraz zmienisz – reszta zostanie bez zmian.</string>
     <string name="edit_photos">Zdjęcia</string>
-    <string name="edit_photos_failed">Zapisano, ale nie udało się przygotować zdjęć: %1$d. Spróbuj dodać je ponownie.</string>
+    <string name="edit_photos_failed">Zapisano. Liczba nieprzygotowanych zdjęć: %1$d. Spróbuj dodać je ponownie.</string>
     <string name="edit_remove_field">Usuń pole</string>
     <string name="edit_save_next">Zapisz i dodaj następny</string>
     <string name="edit_saved_offline">Brak połączenia – zapisano w telefonie. Wyśle się samo, gdy wróci zasięg.</string>
@@ -383,7 +387,7 @@
     <string name="offline_send_now">Wyślij teraz</string>
     <string name="offline_sending">Wysyłanie…</string>
     <string name="offline_sheet_empty">Wszystko wysłane – serwer jest aktualny.</string>
-    <string name="offline_sheet_failed">Serwer odrzucił część zmian. Możesz spróbować ponownie albo je odrzucić.</string>
+    <string name="offline_sheet_failed">Wstrzymano część zmian. Przed ponowieniem sprawdź przyczynę poniżej.</string>
     <string name="offline_sheet_offline">Brak połączenia z serwerem. Możesz dalej dodawać i zmieniać – wszystko wyśle się samo, gdy wróci zasięg.</string>
     <string name="offline_sheet_sending">Zmiany są wysyłane na serwer.</string>
     <string name="offline_sheet_title">Zmiany zapisane w telefonie</string>
@@ -418,7 +422,8 @@
     <string name="scanner_hint">Skieruj aparat na kod QR z etykiety HomeBox. Stuknij obraz, aby wyostrzyć.</string>
     <string name="scanner_label_homebox">etykieta HomeBox</string>
     <string name="scanner_manual">Wpisz numer ręcznie</string>
-    <string name="scanner_manual_hint">np. 000-123 albo link z etykiety</string>
+    <!-- Numer zasobu HomeBox wymaga łącznika. -->
+    <string name="scanner_manual_hint" tools:ignore="TypographyDashes">np. 000-123 albo link z etykiety</string>
     <string name="scanner_manual_title">Wpisz numer zasobu</string>
     <string name="scanner_not_found">Nie znaleziono</string>
     <string name="scanner_not_found_text">Na serwerze nie ma obiektu z tej etykiety (%1$s). Mógł zostać usunięty.</string>
@@ -456,7 +461,7 @@
     <string name="settings_logout_title">Wylogować?</string>
     <string name="settings_offline_intro">Aplikacja trzyma w telefonie kopię Twojego HomeBoxa. Bez zasięgu (np. w piwnicy) możesz przeglądać, dodawać i zmieniać – zmiany wyślą się same, gdy wróci połączenie.</string>
     <string name="settings_offline_never">Jeszcze nie pobrano</string>
-    <string name="settings_offline_stats">W telefonie: %1$d obiektów, pełne szczegóły: %2$d</string>
+    <string name="settings_offline_stats">Obiekty na urządzeniu: %1$d. Pełne szczegóły: %2$d</string>
     <string name="settings_offline_updated">Ostatnia aktualizacja: %1$s</string>
     <string name="settings_primary_empty">Adres główny nie może być pusty.</string>
     <string name="settings_primary_hint">Np. adres w sieci lokalnej</string>
@@ -477,7 +482,8 @@
     <string name="sort_name_desc">Nazwa Z–A</string>
     <string name="sort_updated">Ostatnio zmienione</string>
     <string name="tool_asset_ids">Nadaj brakujące numery zasobu</string>
-    <string name="tool_asset_ids_sub">Obiekty bez numeru (#000-123) dostaną kolejny wolny numer.</string>
+    <!-- Numer zasobu HomeBox wymaga łącznika. -->
+    <string name="tool_asset_ids_sub" tools:ignore="TypographyDashes">Obiekty bez numeru (#000-123) dostaną kolejny wolny numer.</string>
     <string name="tool_import_refs">Uzupełnij identyfikatory importu</string>
     <string name="tool_import_refs_sub">Potrzebne, gdy chcesz później aktualizować przedmioty importem CSV.</string>
     <string name="tool_primary_photos">Ustaw zdjęcia główne</string>
@@ -580,7 +586,7 @@
     <string name="collection_default_name">Dom – %1$s</string>
     <string name="register_title">Nowe konto</string>
     <string name="register_name">Imię (albo nazwa)</string>
-    <string name="register_password_hint">Co najmniej %1$d znaków</string>
+    <string name="register_password_hint">Minimalna długość hasła: %1$d</string>
     <string name="register_repeat_password">Powtórz hasło</string>
     <string name="register_invite_required">Kod zaproszenia</string>
     <string name="register_invite_optional">Kod zaproszenia (opcjonalnie)</string>
@@ -928,4 +934,18 @@
     <string name="background_transfers_on">Trwa dalej po wyjściu z aplikacji, postęp widać w powiadomieniach.</string>
     <string name="background_transfers_off">Wyłączone – nie zamykaj aplikacji, dopóki pobieranie lub przywracanie się nie skończy.</string>
     <string name="background_transfers_running">Trwa w tle – postęp w powiadomieniach.</string>
+    <string name="collection_access_lost">Utracono dostęp do kolekcji</string>
+    <string name="collection_access_help">Lokalne zmiany pozostały na telefonie. Aby je wysłać, odzyskaj dostęp do kolekcji. Aby zmienić kolekcję, otwórz Lokalizacje i dotknij nazwy kolekcji. Najpierw musisz wysłać lub odrzucić oczekujące zmiany.</string>
+    <string name="queue_uncertain">Brak potwierdzenia zapisu. Sprawdź stan na serwerze przed ponowieniem.</string>
+    <string name="queue_unreadable">Nie można odczytać zmiany. Pozostaje ona na telefonie.</string>
+    <string name="queue_photo_missing">Brakuje pliku zdjęcia. Wysyłanie wstrzymano.</string>
+    <string name="queue_confirm_retry">Ponowisz wszystkie nieudane zmiany. Sprawdź, czy przedmioty, tagi i zdjęcia są już na serwerze, aby uniknąć duplikatów.</string>
+    <string name="restore_unconfirmed">Serwer nie potwierdził wyniku importu. Nowa kolekcja została zachowana. Sprawdź jej zawartość przed ponowieniem.</string>
+    <string name="entities_incomplete">Lista uległa zmianie lub jest niepełna. Odśwież ją i spróbuj ponownie.</string>
+    <string name="backup_restore_pending">Przywrócono kopię do kolekcji „%1$s”. Bieżąca kolekcja pozostaje otwarta, ponieważ ma niewysłane zmiany.</string>
+    <string name="transfer_incomplete">Pobieranie nie zostało ukończone. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="offline_incomplete">Nie udało się zapisać wszystkich szczegółów lub miniatur. Ponów pobieranie, aby uzupełnić kopię offline.</string>
+    <string name="contents_changed">Zawartość się zmieniła. Sprawdź ją i potwierdź ponownie.</string>
+    <string name="contents_unknown">Nie udało się sprawdzić zawartości. Zamknij okno i spróbuj ponownie.</string>
+    <string name="collection_busy">Trwa zapis lub zmiana kolekcji. Spróbuj ponownie za chwilę.</string>
 </resources>

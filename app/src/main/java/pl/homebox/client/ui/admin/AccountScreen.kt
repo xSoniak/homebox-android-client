@@ -3,6 +3,8 @@
 
 package pl.homebox.client.ui.admin
 
+import pl.homebox.client.util.plural
+import androidx.compose.runtime.mutableIntStateOf
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import pl.homebox.client.ui.login.LoginUiState
@@ -292,8 +294,8 @@ private fun PasswordCard(busy: Boolean, changedCounter: Int, onChange: (String, 
 @Composable
 private fun NewKeyDialog(onCreate: (String, Int?) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
-    val options = listOf<Pair<String, Int?>>(str(R.string.admin_no_limit) to null, str(R.string.admin_days, 30) to 30, str(R.string.admin_days, 90) to 90, str(R.string.admin_one_year) to 365)
-    var selected by rememberSaveable { mutableStateOf(0) }
+    val options = listOf<Pair<String, Int?>>(str(R.string.admin_no_limit) to null, plural(R.plurals.admin_days, 30) to 30, plural(R.plurals.admin_days, 90) to 90, str(R.string.admin_one_year) to 365)
+    var selected by rememberSaveable { mutableIntStateOf(0) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(str(R.string.admin_new_api_key)) },

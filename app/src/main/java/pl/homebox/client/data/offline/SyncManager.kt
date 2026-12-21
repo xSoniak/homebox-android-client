@@ -9,12 +9,14 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -108,7 +110,8 @@ class SyncManager @Inject constructor(
         // Nowa zmiana w kolejce: sieć jest → wyślij od razu; w każdym razie zaplanuj wysłanie
         // w tle, gdyby aplikacja została zamknięta, zanim wróci zasięg.
         scope.launch {
-            store.queueChanged.collect {
+            store.queueChanged.conflate().collect {
+                kotlinx.coroutines.delay(250) // Łącz szybkie kliknięcia dopiero po trwałym zapisie.
                 scheduleBackground()
                 if (network.isOnline && mayWorkNow()) syncNow()
             }
@@ -143,11 +146,10 @@ class SyncManager @Inject constructor(
         if (settings.backgroundSync.first()) BackgroundSync.schedule(context)
     }
 
-    /** Wysyła kolejkę. retryFailed = spróbuj też zmian, które wcześniej odrzucił serwer. */
+    /** Wysyła kolejkę. retryFailed = użytkownik potwierdził ponowienie wstrzymanych zmian. */
     suspend fun syncNow(retryFailed: Boolean = false) = syncMutex.withLock {
         if (session.state.value !is SessionState.LoggedIn) return@withLock
         if (!network.isOnline && !network.probe()) return@withLock
-        if (retryFailed) store.clearErrors()
 
         val ids = store.pendingOpIds()
         if (ids.isEmpty()) return@withLock
@@ -158,23 +160,32 @@ class SyncManager @Inject constructor(
             for ((index, opId) in ids.withIndex()) {
                 // Czytamy na bieżąco – wcześniejsze kroki mogły podmienić ID w tej zmianie.
                 val (row, op) = store.pendingOp(opId) ?: continue
+                if (row.failed && !retryFailed) continue
                 if (op == null) {
-                    store.removeOp(opId)
+                    store.markFailed(opId, str(R.string.queue_unreadable))
                     continue
                 }
                 val createdId = (op as? OfflineOp.Create)?.localId ?: (op as? OfflineOp.CreateTag)?.localId
-                if (row.failed || op.referencedIds().any { LocalIds.isLocal(it) || it in blocked }) {
-                    // Nieudana albo zależy od czegoś, co się nie utworzyło – czeka.
+                if (op.referencedIds().any { LocalIds.isLocal(it) || it in blocked }) {
+                    // Zależy od czegoś, co się nie utworzyło – czeka.
                     createdId?.let(blocked::add)
                     continue
                 }
+                // Znacznik zapisujemy PRZED wysłaniem. Po zamknięciu procesu nie powtórzymy
+                // automatycznie operacji, którą serwer mógł już wykonać.
+                val uncertain = op.needsConfirmation()
+                if (uncertain && !store.setError(opId, str(R.string.queue_uncertain))) continue
+                if (!uncertain && row.failed && !store.setError(opId, null)) continue
                 try {
                     execute(opId, op)
                     store.removeOp(opId)
                     processed++
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
-                    if (e.isConnectivityError()) break // sieć zniknęła – reszta później
+                    if (e.isConnectivityError()) {
+                        if (uncertain && e.isNotDelivered()) store.setError(opId, null)
+                        break
+                    }
                     if ((op is OfflineOp.Delete || op is OfflineOp.Archive) && e is HttpException && e.code() == 404) {
                         store.removeOp(opId) // już usunięty na serwerze – nie ma czego zmieniać
                         processed++
@@ -229,7 +240,8 @@ class SyncManager @Inject constructor(
                 var remaining = op.photos
                 var primary = op.firstIsPrimary
                 for (photo in op.photos) {
-                    if (File(photo.path).exists()) attachments.remoteUploadPending(op.id, photo, primary)
+                    check(File(photo.path).isFile) { str(R.string.queue_photo_missing) }
+                    attachments.remoteUploadPending(op.id, photo, primary)
                     primary = false
                     remaining = remaining - photo
                     // Po każdym zdjęciu zapisz postęp – przerwanie nie wyśle zdjęcia dwa razy.
@@ -263,15 +275,15 @@ class SyncManager @Inject constructor(
     }
 
     /** Odrzuca zmianę z kolejki (nie zostanie wysłana). */
-    suspend fun discard(opId: Long) {
-        val (_, op) = store.pendingOp(opId) ?: return
+    suspend fun discard(opId: Long) = syncMutex.withLock {
+        val (_, op) = store.pendingOp(opId) ?: return@withLock
         when (op) {
             is OfflineOp.Create -> {
                 // Wycofanie dodania: usuwa też dalsze zmiany tego obiektu; rzeczy włożone do niego zostają bez miejsca.
                 store.dropLocal(op.localId, null)
                 store.applyDelete(op.localId, null, moveChildren = true)
             }
-            is OfflineOp.CreateTag -> store.dropLocal(op.localId, null)
+            is OfflineOp.CreateTag -> store.discardTag(op.localId, opId)
             else -> Unit
         }
         store.removeOp(opId)
@@ -295,7 +307,7 @@ class SyncManager @Inject constructor(
         _download.value = DownloadProgress(0, 0, str(R.string.offline_stage_list))
         try {
             if (!network.isOnline && !network.probe()) throw OfflineUnavailableException()
-            entities.getTree(forceRefresh = true)
+            entities.downloadForOffline()
             prefetchJob?.cancel()
             prefetch(thumbnails = true, report = true)
         } finally {
@@ -304,16 +316,22 @@ class SyncManager @Inject constructor(
     }
 
     private suspend fun prefetch(thumbnails: Boolean, report: Boolean) = prefetchMutex.withLock {
+        var failed = false
         val ids = store.staleDetailIds()
         var done = 0
         coroutineScope {
             ids.chunked(PREFETCH_PARALLEL).forEach { chunk ->
-                if (!network.isOnline) return@coroutineScope
-                chunk.map { id -> async { runCatching { entities.cacheDetail(id) } } }.awaitAll()
+                if (!network.isOnline) {
+                    if (report) throw OfflineUnavailableException()
+                    return@coroutineScope
+                }
+                val results = chunk.map { id -> async { runCatching { entities.cacheDetail(id) } } }.awaitAll()
+                if (results.any { it.isFailure }) failed = true
                 done += chunk.size
                 if (report) _download.value = DownloadProgress(done, ids.size, str(R.string.offline_stage_details))
             }
         }
+        if (report && !network.isOnline) throw OfflineUnavailableException()
         if (!thumbnails || !network.isOnline) return@withLock
         val targets = store.thumbnailTargets()
         val disk = imageLoader.diskCache
@@ -324,8 +342,11 @@ class SyncManager @Inject constructor(
         done = 0
         coroutineScope {
             missing.chunked(PREFETCH_PARALLEL).forEach { chunk ->
-                if (!network.isOnline) return@coroutineScope
-                chunk.map { (entityId, attId) ->
+                if (!network.isOnline) {
+                    if (report) throw OfflineUnavailableException()
+                    return@coroutineScope
+                }
+                val results = chunk.map { (entityId, attId) ->
                     async {
                         val request = ImageRequest.Builder(context)
                             .data(ServerUrls.attachmentUrl(entityId, attId))
@@ -334,13 +355,17 @@ class SyncManager @Inject constructor(
                         runCatching { imageLoader.execute(request) }
                     }
                 }.awaitAll()
+                if (results.any { it.getOrNull() !is SuccessResult }) failed = true
                 done += chunk.size
                 if (report) _download.value = DownloadProgress(done, missing.size, str(R.string.offline_stage_thumbnails))
             }
         }
+        if (report && failed) throw IncompleteOfflineCopyException()
     }
 
     private companion object {
         const val PREFETCH_PARALLEL = 4
     }
 }
+
+internal class IncompleteOfflineCopyException : Exception()

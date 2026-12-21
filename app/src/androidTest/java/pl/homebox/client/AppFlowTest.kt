@@ -10,7 +10,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToLog
@@ -21,7 +21,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Before
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,14 +80,24 @@ class AppFlowTest {
     }
 
     @Test
-    fun addItem_isSavedOnServer() {
+    fun addItemAndExitAfterIncreasingQuantity_savesBothOnServer() {
         val account = TestServer.account()
         signIn(account.email, account.password)
         val name = "UI test item ${System.currentTimeMillis()}"
         addItem(name)
         // Po zapisie aplikacja pokazuje szczegóły nowego przedmiotu.
         waitFor(hasText(name))
-        assertTrue("Przedmiot nie trafił na serwer", name in TestServer.itemNames(account, name))
+        val increase = hasContentDescription(str(R.string.detail_qty_increase))
+        waitFor(increase)
+        compose.onNode(increase).performScrollTo().performClick()
+        compose.onNode(hasContentDescription(str(R.string.common_back))).performClick()
+        waitFor(button(R.string.common_add))
+        val token = TestServer.token(account)
+        val deadline = System.currentTimeMillis() + 15_000
+        while (TestServer.quantity(token, name) != 2.0) {
+            check(System.currentTimeMillis() < deadline) { "Po wyjściu ze szczegółów ilość nie wynosi 2" }
+            Thread.sleep(250)
+        }
     }
 
     @Test

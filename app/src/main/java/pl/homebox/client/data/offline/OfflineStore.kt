@@ -32,13 +32,11 @@ import pl.homebox.client.data.remote.toDomain
 import pl.homebox.client.domain.model.EntityDetail
 import pl.homebox.client.domain.model.EntityForm
 import pl.homebox.client.domain.model.TagChange
-import pl.homebox.client.domain.model.ValueEntity
 import pl.homebox.client.domain.model.ValueSummary
 import pl.homebox.client.domain.model.computeValueSummary
 import pl.homebox.client.domain.model.EntitySummary
 import pl.homebox.client.domain.model.EntityType
 import pl.homebox.client.domain.model.FieldType
-import pl.homebox.client.domain.model.FlatEntity
 import pl.homebox.client.domain.model.ItemQuery
 import pl.homebox.client.domain.model.PathItem
 import pl.homebox.client.domain.model.SortOrder
@@ -87,6 +85,8 @@ class OfflineStore @Inject constructor(
     private val db: OfflineDatabase,
     private val json: Json,
 ) {
+    internal val access = CollectionAccess()
+
     private val entities = db.entities()
     private val details = db.details()
     private val kv = db.keyValues()
@@ -104,9 +104,9 @@ class OfflineStore @Inject constructor(
         tags: List<TagDto>?,
         types: List<EntityTypeDto>?,
     ) {
-        val keep = pendingEntityIds()
         db.withTransaction {
-            entities.replaceSynced(all.map { it.toRow() }, keep)
+            // Odczyt oczekujących ID i podmiana kopii muszą widzieć ten sam stan kolejki.
+            entities.replaceSynced(all.map { it.toRow() }, entities.pendingIds().toSet())
             tags?.let { putJson(KEY_TAGS, ListSerializer(TagDto.serializer()), mergeLocalTags(it)) }
             types?.let { putJson(KEY_TYPES, ListSerializer(EntityTypeDto.serializer()), it) }
             kv.put(KeyValueRow(KEY_SNAPSHOT_AT, Instant.now().toString()))
@@ -114,27 +114,29 @@ class OfflineStore @Inject constructor(
         details.deleteOrphans()
     }
 
-    suspend fun saveDetail(dto: EntityDto) {
+    suspend fun saveDetail(dto: EntityDto): Boolean = db.withTransaction {
+        val row = entities.get(dto.id)
+        if (row?.pending == true || row?.localOnly == true) return@withTransaction false
+        writeDetail(dto)
+        true
+    }
+
+    private suspend fun writeDetail(dto: EntityDto) {
         details.upsert(DetailRow(dto.id, json.encodeToString(EntityDto.serializer(), dto), dto.updatedAt))
     }
 
-    suspend fun saveTags(tags: List<TagDto>) =
+    suspend fun saveTags(tags: List<TagDto>) = db.withTransaction {
         putJson(KEY_TAGS, ListSerializer(TagDto.serializer()), mergeLocalTags(tags))
+    }
 
     suspend fun saveTypes(types: List<EntityTypeDto>) =
         putJson(KEY_TYPES, ListSerializer(EntityTypeDto.serializer()), types)
 
     /** Encje, których kopia szczegółów jest nieaktualna lub jej brak (do pobrania w tle). */
-    suspend fun staleDetailIds(): List<String> {
-        val stamps = details.stamps().associate { it.id to it.updatedAt }
-        return entities.all()
-            .filter { !it.localOnly && !it.archived }
-            .filter { row -> !stamps.containsKey(row.id) || stamps[row.id] != row.updatedAt }
-            .map { it.id }
-    }
+    suspend fun staleDetailIds(): List<String> = entities.staleDetailIds()
 
     suspend fun thumbnailTargets(): List<Pair<String, String>> =
-        entities.all().filter { !it.localOnly && it.thumbnailId != null }.map { it.id to it.thumbnailId!! }
+        entities.thumbnails().map { it.id to it.thumbnailId }
 
     fun observeStats(): Flow<OfflineStats> = combine(
         entities.observeCount(),
@@ -153,7 +155,9 @@ class OfflineStore @Inject constructor(
 
     suspend fun tags(): List<Tag> = tagDtos().map { it.toDomain() }.sortedWith(polishOrderBy { it.name })
 
-    suspend fun tree(): List<TreeNode> = buildTree(entities.all().map { it.toFlat() })
+    suspend fun tree(): List<TreeNode> = withContext(Dispatchers.Default) {
+        buildTree(entities.treeRows())
+    }
 
     suspend fun exists(id: String): Boolean = entities.get(id) != null
 
@@ -166,8 +170,7 @@ class OfflineStore @Inject constructor(
      * Kolejność: najpierw najgłębiej położone (można je usuwać po kolei). Para = (ID, nazwa).
      */
     suspend fun descendants(id: String): List<Pair<String, String>> {
-        val all = entities.all()
-        val children = all.groupBy { it.parentId }
+        val children = entities.treeRows().groupBy { it.parentId }
         val out = mutableListOf<Pair<String, String>>()
         val seen = mutableSetOf(id)
         fun visit(parent: String) {
@@ -248,11 +251,18 @@ class OfflineStore @Inject constructor(
     }
 
     /** Szczegóły z kopii: pełne (jeśli były pobrane) albo podstawowe z listy. */
-    suspend fun entity(id: String): CachedEntity? {
-        val all = entities.all()
-        val byId = all.associateBy { it.id }
-        val row = byId[id] ?: return null
-        val summaryById = toSummaries(all, all).associateBy { it.id }
+    suspend fun entity(id: String): CachedEntity? = withContext(Dispatchers.Default) {
+        // Indeksy id i parentId ograniczają odczyt do ścieżki i bezpośredniej zawartości.
+        val row = entities.get(id) ?: return@withContext null
+        val pathRows = mutableListOf(row)
+        val seen = mutableSetOf(id)
+        while (pathRows.size < 64) {
+            val parentId = pathRows.last().parentId ?: break
+            if (!seen.add(parentId)) break
+            pathRows += entities.get(parentId) ?: break
+        }
+        val children = entities.children(id).filterNot { it.archived }
+        val summaries = toSummaries(children + listOfNotNull(pathRows.getOrNull(1)), pathRows)
         val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
         val types = typeDtos().associateBy { it.id }
         val tags = tagDtos().associateBy { it.id }
@@ -264,21 +274,13 @@ class OfflineStore @Inject constructor(
             assetId = row.assetId ?: base.assetId,
             archived = row.archived,
             type = row.typeId?.let { types[it]?.toDomain() } ?: base.type,
-            parent = row.parentId?.let { summaryById[it] },
+            parent = summaries.getOrNull(children.size),
             tags = row.tagIdList.mapNotNull { tags[it]?.toDomain() },
-            children = all.filter { it.parentId == id && !it.archived }
-                .mapNotNull { summaryById[it.id] }
+            children = summaries.take(children.size)
                 .sortedWith(compareByDescending<EntitySummary> { it.isLocation }.then(polishOrderBy { it.name })),
         )
-        val path = buildList {
-            var current: EntityRow? = row
-            var guard = 0
-            while (current != null && guard++ < 64) {
-                add(0, PathItem(current.id, current.name))
-                current = current.parentId?.let { byId[it] }
-            }
-        }
-        return CachedEntity(detail, path, isPartial = dto == null, isPendingSync = row.pending || row.localOnly)
+        val path = pathRows.asReversed().map { PathItem(it.id, it.name) }
+        CachedEntity(detail, path, isPartial = dto == null, isPendingSync = row.pending || row.localOnly)
     }
 
     // ------------------------------------------------------------------ zmiany offline
@@ -307,7 +309,7 @@ class OfflineStore @Inject constructor(
                 purchasePrice = form.priceValue ?: 0.0,
             )
         )
-        saveDetail(EntityDto(id = localId, name = form.name.trim(), createdAt = now, updatedAt = now).withForm(form))
+        writeDetail(EntityDto(id = localId, name = form.name.trim(), createdAt = now, updatedAt = now).withForm(form))
     }
 
     suspend fun applyUpdate(id: String, form: EntityForm) {
@@ -327,7 +329,7 @@ class OfflineStore @Inject constructor(
             )
         )
         val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
-        if (dto != null) saveDetail(dto.withForm(form))
+        if (dto != null) writeDetail(dto.withForm(form))
     }
 
     suspend fun applyQuantity(id: String, quantity: Double, pending: Boolean = true) {
@@ -341,7 +343,7 @@ class OfflineStore @Inject constructor(
         entities.upsert(row.copy(parentId = parentId, pending = row.pending || pending))
         val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
         val parent = entities.get(parentId)
-        if (dto != null) saveDetail(dto.copy(parent = parent?.let { EntitySummaryDto(id = it.id, name = it.name) }))
+        if (dto != null) writeDetail(dto.copy(parent = parent?.let { EntitySummaryDto(id = it.id, name = it.name) }))
     }
 
     /** Archiwum: zarchiwizowane znikają z list i drzewa, ale zostają w zakładce „Archiwum”. */
@@ -349,14 +351,12 @@ class OfflineStore @Inject constructor(
         val row = entities.get(id) ?: return
         entities.upsert(row.copy(archived = archived, pending = row.pending || pending))
         val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
-        if (dto != null) saveDetail(dto.copy(archived = archived))
+        if (dto != null) writeDetail(dto.copy(archived = archived))
     }
 
     /** Wartość inwentarza z kopii w telefonie (działa też offline). */
     suspend fun valueSummary(): ValueSummary = withContext(Dispatchers.Default) {
-        computeValueSummary(
-            entities.all().map { ValueEntity(it.id, it.name, it.parentId, it.isLocation, it.archived, it.quantity, it.purchasePrice) },
-        )
+        computeValueSummary(entities.values())
     }
 
     /** Waluta kolekcji (kod ISO, np. PLN) zapamiętana przy ostatnim połączeniu. */
@@ -365,8 +365,16 @@ class OfflineStore @Inject constructor(
     suspend fun saveCurrency(code: String) = kv.put(KeyValueRow(KEY_CURRENCY, code))
 
     /** Aktualne tagi obiektów z kopii w telefonie (ID obiektu → ID tagów). */
-    suspend fun tagIdsOf(ids: Collection<String>): Map<String, Set<String>> =
-        ids.associateWith { id -> entities.get(id)?.tagIdList?.toSet().orEmpty() }
+    suspend fun tagIdsOf(ids: Collection<String>): Map<String, Set<String>> {
+        val tags = ids.associateWithTo(mutableMapOf()) { emptySet<String>() }
+        // Zostaw zapas względem limitu parametrów SQLite na starszych urządzeniach.
+        for (chunk in ids.distinct().chunked(900)) {
+            for (row in entities.tagsFor(chunk)) {
+                tags[row.id] = row.tagIds.split(',').filter { it.isNotBlank() }.toSet()
+            }
+        }
+        return tags
+    }
 
     /** Dopisuje/zdejmuje tagi. pending = false, gdy zmiana jest już na serwerze. */
     suspend fun applyTags(id: String, change: TagChange, pending: Boolean = true) {
@@ -375,7 +383,7 @@ class OfflineStore @Inject constructor(
         val dto = details.get(id)?.let { runCatching { json.decodeFromString(EntityDto.serializer(), it.json) }.getOrNull() }
         if (dto != null) {
             val tagsById = tagDtos().associateBy { it.id }
-            saveDetail(dto.copy(tags = change.applyTo(dto.tags.map { it.id }).mapNotNull { tagsById[it] }))
+            writeDetail(dto.copy(tags = change.applyTo(dto.tags.map { it.id }).mapNotNull { tagsById[it] }))
         }
     }
 
@@ -408,19 +416,19 @@ class OfflineStore @Inject constructor(
 
     suspend fun pendingOp(id: Long): Pair<PendingOpRow, OfflineOp?>? = ops.get(id)?.let { it to decode(it) }
 
-    suspend fun enqueue(op: OfflineOp, label: String) {
-        // Kilka zmian ilości tego samego przedmiotu = jedna pozycja w kolejce.
-        if (op is OfflineOp.Quantity) {
-            val last = ops.all().lastOrNull()
-            val lastOp = last?.let { decode(it) }
-            if (last != null && !last.failed && lastOp is OfflineOp.Quantity && lastOp.id == op.id) {
-                ops.update(last.copy(payload = encode(op), label = label))
-                _queueChanged.tryEmit(Unit)
-                return
-            }
+    suspend fun enqueue(op: OfflineOp, label: String) = enqueue(op, label) { Unit }
+
+    /** Kopia i kolejka muszą zmienić się razem, również po anulowaniu lub błędzie zapisu. */
+    suspend fun <T> enqueue(op: OfflineOp, label: String, applyLocal: suspend () -> T): T {
+        val result = db.withTransaction {
+            val previous = if (op is OfflineOp.Quantity) ops.last() else null
+            // Nowy ID chroni nowszą ilość przed usunięciem po zakończeniu starszego PATCH.
+            ops.insert(PendingOpRow(createdAt = System.currentTimeMillis(), label = label, payload = encode(op)))
+            if (previous != null && !previous.failed && op.supersedes(decode(previous))) ops.delete(previous.id)
+            applyLocal()
         }
-        ops.insert(PendingOpRow(createdAt = System.currentTimeMillis(), label = label, payload = encode(op)))
         _queueChanged.tryEmit(Unit)
+        return result
     }
 
     suspend fun removeOp(id: Long) {
@@ -438,7 +446,7 @@ class OfflineStore @Inject constructor(
         ops.update(row.copy(payload = encode(op)))
     }
 
-    suspend fun clearErrors() = ops.clearErrors()
+    suspend fun setError(id: Long, message: String?): Boolean = ops.setError(id, message) == 1
 
     /**
      * Obiekt dodany offline dostał prawdziwe ID na serwerze – podmień je w kopii
@@ -475,6 +483,14 @@ class OfflineStore @Inject constructor(
      * Usunięto offline coś, czego jeszcze nie ma na serwerze – kasujemy jego zmiany
      * z kolejki (nie ma czego wysyłać), a rzeczy włożone do niego przenosimy.
      */
+    suspend fun discardTag(id: String, opId: Long) = db.withTransaction {
+        dropLocal(id, null)
+        putJson(KEY_TAGS, ListSerializer(TagDto.serializer()), tagDtos().filterNot { it.id == id })
+        val change = TagChange(emptySet(), setOf(id))
+        entities.all().filter { id in it.tagIdList }.forEach { applyTags(it.id, change, pending = false) }
+        ops.delete(opId)
+    }
+
     suspend fun dropLocal(localId: String, moveChildrenTo: String?) {
         ops.all().forEach { row ->
             val op = decode(row) ?: return@forEach
@@ -504,8 +520,13 @@ class OfflineStore @Inject constructor(
             if (target == localId) {
                 deleteFilesOf(op)
                 ops.delete(row.id)
-            } else if (localId in op.referencedIds()) {
-                ops.update(row.copy(payload = encode(op.remap(localId, moveChildrenTo))))
+            } else if (localId in op.referencedIds() || (op is OfflineOp.Tags && localId in op.remove)) {
+                val mapped = op.remap(localId, moveChildrenTo)
+                if (mapped is OfflineOp.Tags && mapped.add.isEmpty() && mapped.remove.isEmpty()) {
+                    ops.delete(row.id)
+                } else {
+                    ops.update(row.copy(payload = encode(mapped)))
+                }
             }
         }
     }
@@ -543,10 +564,6 @@ class OfflineStore @Inject constructor(
     private fun deleteFilesOf(op: OfflineOp) {
         if (op is OfflineOp.Photos) op.photos.forEach { runCatching { File(it.path).delete() } }
     }
-
-    /** Encje, które mają niewysłane zmiany (nie mogą zniknąć przy odświeżeniu kopii). */
-    private suspend fun pendingEntityIds(): Set<String> =
-        entities.all().filter { it.pending || it.localOnly }.map { it.id }.toSet()
 
     private suspend fun idRemap(): Map<String, String> =
         getJson(KEY_ID_REMAP, MapSerializer(String.serializer(), String.serializer())) ?: emptyMap()
@@ -657,5 +674,3 @@ internal fun EntitySummaryDto.toRow() = EntityRow(
     updatedAt = updatedAt,
     purchasePrice = purchasePrice,
 )
-
-private fun EntityRow.toFlat() = FlatEntity(id, name, parentId, isLocation, archived, typeId)

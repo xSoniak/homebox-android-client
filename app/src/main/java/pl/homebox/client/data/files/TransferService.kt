@@ -16,6 +16,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -79,6 +80,8 @@ class TransferService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureChannel(this)
+        // Przy ponowieniu poprzedni błąd nie dotyczy już bieżącej próby.
+        NotificationManagerCompat.from(this).cancel(ID_RESULT)
         ServiceCompat.startForeground(
             this,
             ID_PROGRESS,
@@ -87,10 +90,17 @@ class TransferService : Service() {
         )
         if (job == null) {
             job = scope.launch {
+                // startForeground już opublikował pierwszy stan. Zbyt częste aktualizacje
+                // powodują odrzucanie powiadomień przez Androida, także wyniku transferu.
+                var lastProgressAt = SystemClock.elapsedRealtime()
                 combine(saver.state, restorer.state) { save, restore -> save to restore }.collect { (save, restore) ->
                     val active = save is SaveState.Running || restore is RestoreState.Uploading || restore is RestoreState.Processing
                     if (active) {
-                        notify(ID_PROGRESS, progressNotification(save, restore))
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
+                            notify(ID_PROGRESS, progressNotification(save, restore))
+                            lastProgressAt = now
+                        }
                     } else {
                         ServiceCompat.stopForeground(this@TransferService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         resultNotification(save, restore)?.let { notify(ID_RESULT, it) }
@@ -144,8 +154,8 @@ class TransferService : Service() {
         when {
             restore is RestoreState.Done -> builder.setSmallIcon(R.drawable.ic_stat_upload)
                 .setContentTitle(str(R.string.transfer_restoring))
-                .setContentText(str(R.string.backup_restore_done, restore.collectionName))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(str(R.string.backup_restore_done, restore.collectionName)))
+                .setContentText(restore.message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(restore.message))
                 .setContentIntent(openApp())
             restore is RestoreState.Failed -> builder.setSmallIcon(R.drawable.ic_stat_upload)
                 .setContentTitle(str(R.string.transfer_restoring))
@@ -187,12 +197,12 @@ class TransferService : Service() {
 
     private companion object {
         const val CHANNEL = "transfers"
+        const val PROGRESS_INTERVAL_MS = 500L
         const val ID_PROGRESS = 41
         const val ID_RESULT = 42
         const val PENDING_FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
         fun ensureChannel(context: Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, str(R.string.transfer_channel), NotificationManager.IMPORTANCE_LOW),

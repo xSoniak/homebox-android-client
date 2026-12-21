@@ -31,12 +31,15 @@ import javax.net.ssl.SSLPeerUnverifiedException
  * Zamienia wyjątek na zrozumiały komunikat po polsku.
  */
 fun Throwable.toUserMessage(): String = when (this) {
+    is pl.homebox.client.data.repository.ContentsChangedException -> str(R.string.contents_changed)
+    is pl.homebox.client.data.offline.CollectionBusyException -> str(R.string.collection_busy)
     is OfflineUnavailableException, is RequiresConnectionException, is AccountException -> message.orEmpty()
     is AllServersFailedException ->
         str(R.string.error_all_servers, lastError?.toUserMessage().orEmpty())
     is NoServerConfiguredException -> str(R.string.error_no_server)
     is InvalidServerUrlException -> str(R.string.error_invalid_url)
     is NotHomeBoxException -> str(R.string.error_not_homebox)
+    is pl.homebox.client.data.repository.IncompleteEntityListException -> str(R.string.entities_incomplete)
     is ServerHttpException -> httpMessage(code, null)
     is SessionExpiredException -> str(R.string.error_session_expired)
     is UnknownHostException -> str(R.string.error_unknown_host)
@@ -47,6 +50,8 @@ fun Throwable.toUserMessage(): String = when (this) {
         str(R.string.error_ssl)
     is HttpException -> httpMessage(code(), serverError())
     is SerializationException -> str(R.string.error_serialization)
+    is pl.homebox.client.data.offline.IncompleteOfflineCopyException -> str(R.string.offline_incomplete)
+    is pl.homebox.client.data.files.IncompleteTransferException -> str(R.string.transfer_incomplete)
     is IOException -> str(R.string.error_network, message ?: javaClass.simpleName)
     else -> str(R.string.error_unexpected, message ?: javaClass.simpleName)
 }

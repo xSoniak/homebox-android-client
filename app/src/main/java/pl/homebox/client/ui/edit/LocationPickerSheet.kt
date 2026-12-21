@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.edit
 
+import androidx.compose.material3.SheetValue
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.clickable
@@ -31,7 +32,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,7 @@ fun LocationPickerSheet(
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     var query by rememberSaveable { mutableStateOf("") }
     val rows: List<TreeRow> = remember(tree, query, forbidden) {
         val all = if (query.isBlank()) tree.allContainerRows() else tree.searchContainers(query)

@@ -2,6 +2,20 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.4
+- **Photo uploads:** prevent automatic HTTP replays of multipart uploads when a server response is lost.
+  A queued photo with uncertain delivery stays on hold. Check the server before retrying failed changes.
+- **Offline edits:** save quantity changes immediately on the device, combine consecutive changes and protect
+  pending details from background refreshes. Discarding a local tag also removes it from dependent changes.
+- **Collections:** keep queued changes in their original collection if access is revoked. Block switching
+  during a save and avoid replaying a request against the default collection.
+- **Deletion:** load all pages of nested contents and check their IDs again before deleting a container with
+  its contents. If the set changes, ask the user to review it again.
+- **Backups and exports:** check download completeness, keep the previous file on failure and avoid stale
+  notifications. Keep the destination collection if the outcome of an import is uncertain.
+- Reduce database reads when browsing large collections. Add tests for database migration, queue recovery,
+  interrupted transfers, upload replay protection and a 50,000-entry inventory.
+
 ## 26.1.3
 - **Draggable tab pill:** the highlighted pill in the navigation bar can be dragged with a finger along the bar
   (bottom bar in portrait, side bar in landscape). While dragging it shrinks to icon size and the phone ticks on each

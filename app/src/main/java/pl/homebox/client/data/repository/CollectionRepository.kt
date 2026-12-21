@@ -4,6 +4,9 @@
 package pl.homebox.client.data.repository
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import pl.homebox.client.data.remote.dto.ExportDto
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -47,6 +50,37 @@ class BackupRestoreException(val serverError: String?) : IOException(serverError
 
 private const val RESTORE_POLL_MS = 1_500L
 private const val RESTORE_MAX_POLL_FAILURES = 10
+private const val RESTORE_TIMEOUT_MS = 30 * 60_000L
+
+internal class RestoreUnconfirmedException : Exception()
+
+internal suspend fun awaitImport(
+    started: ExportDto,
+    onProcessing: (Int) -> Unit,
+    poll: suspend () -> ExportDto?,
+) {
+    var job = started
+    var failures = 0
+    while (job.status != "completed") {
+        if (job.status == "failed") throw BackupRestoreException(job.error)
+        onProcessing(job.progress)
+        val next = try {
+            poll()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            null
+        } catch (_: retrofit2.HttpException) {
+            null
+        }
+        if (next == null) {
+            if (++failures >= RESTORE_MAX_POLL_FAILURES) throw RestoreUnconfirmedException()
+        } else {
+            job = next
+            failures = 0
+        }
+    }
+}
 
 /** W kolejce offline czekają zmiany – należą do obecnej kolekcji, więc najpierw trzeba je wysłać. */
 class PendingChangesException : IOException(str(R.string.collections_error_pending))
@@ -82,14 +116,10 @@ class CollectionRepository @Inject constructor(
         val me = async { api.self().item }
         val groups = all.await()
         val defaultId = me.await().defaultGroupId
-        // Zapamiętana kolekcja mogła zostać usunięta lub odebrano dostęp – wróć do domyślnej.
+        // Samo otwarcie listy nie może przełączyć kolekcji ani skasować kolejki.
         val chosen = active.current()
-        if (chosen != null && groups.none { it.id == chosen }) {
-            active.set(null)
-            store.clearAll()
-            entities.onCollectionChanged()
-        }
-        val activeId = active.current() ?: defaultId ?: groups.firstOrNull()?.id
+        if (chosen != null && groups.none { it.id == chosen }) active.onAccessLost(chosen)
+        val activeId = chosen ?: defaultId ?: groups.firstOrNull()?.id
         val counts = groups.map { g -> async { runCatching { api.statisticsOf(g.id).totalItems }.getOrNull() } }.awaitAll()
         groups.mapIndexed { i, g ->
             CollectionInfo(
@@ -112,33 +142,40 @@ class CollectionRepository @Inject constructor(
         }
     }
 
+    private suspend fun activate(id: String?) = withContext(NonCancellable) {
+        active.set(id)
+        store.clearAll()
+    }
+
     /** Przełącza aplikację na inną kolekcję. */
     suspend fun switchTo(target: CollectionInfo) = mutex.withLock {
-        requireOnline()
-        if (store.hasAnyOps()) throw PendingChangesException()
-        active.set(if (target.isDefault) null else target.id)
-        store.clearAll()
-        _current.value = target.copy(isActive = true)
-        entities.onCollectionChanged()
+        store.access.switch {
+            requireOnline()
+            if (store.hasAnyOps()) throw PendingChangesException()
+            activate(if (target.isDefault) null else target.id)
+            _current.value = target.copy(isActive = true)
+            entities.onCollectionChanged()
+        }
     }
 
     /** Zakłada nową kolekcję (np. „Działka”), przełącza na nią i tworzy podstawowe typy obiektów. */
     suspend fun create(name: String): CollectionInfo = mutex.withLock {
-        requireOnline()
-        if (store.hasAnyOps()) throw PendingChangesException()
-        // Nowa kolekcja dostaje walutę obecnej (serwer domyślnie ustawia USD).
-        val currency = runCatching { api.group().currency }.getOrNull()
-        val group = api.createGroup(GroupCreateDto(name.trim()))
-        active.set(group.id)
-        store.clearAll()
-        val finalCurrency = currency?.takeIf { it.isNotBlank() && it != group.currency }?.let { c ->
-            runCatching { api.updateGroup(GroupUpdateDto(group.name, c)).currency }.getOrNull()
-        } ?: group.currency
-        runCatching { prepareNewCollectionTypes() }
-        val info = CollectionInfo(group.id, group.name, finalCurrency, isActive = true, isDefault = false, itemCount = 0)
-        _current.value = info
-        entities.onCollectionChanged()
-        info
+        store.access.switch {
+            requireOnline()
+            if (store.hasAnyOps()) throw PendingChangesException()
+            // Nowa kolekcja dostaje walutę obecnej (serwer domyślnie ustawia USD).
+            val currency = runCatching { api.group().currency }.getOrNull()
+            val group = api.createGroup(GroupCreateDto(name.trim()))
+            activate(group.id)
+            val finalCurrency = currency?.takeIf { it.isNotBlank() && it != group.currency }?.let { c ->
+                runCatching { api.updateGroup(GroupUpdateDto(group.name, c)).currency }.getOrNull()
+            } ?: group.currency
+            runCatching { prepareNewCollectionTypes() }
+            val info = CollectionInfo(group.id, group.name, finalCurrency, isActive = true, isDefault = false, itemCount = 0)
+            _current.value = info
+            entities.onCollectionChanged()
+            info
+        }
     }
 
     /**
@@ -146,19 +183,20 @@ class CollectionRepository @Inject constructor(
      * Gdy to była otwarta kolekcja, aplikacja przechodzi na domyślną.
      */
     suspend fun delete(target: CollectionInfo) = mutex.withLock {
-        requireOnline()
-        val wasActive = target.isActive || active.current() == target.id
-        // Niewysłane zmiany należą do otwartej kolekcji – nie wolno ich zgubić po cichu.
-        if (wasActive && store.hasAnyOps()) throw PendingChangesException()
-        val response = api.deleteGroup(target.id)
-        if (!response.isSuccessful) throw retrofit2.HttpException(response)
-        if (wasActive) {
-            // Serwer przypisał już nową kolekcję domyślną – przechodzimy na nią.
-            active.set(null)
-            store.clearAll()
-            _current.value = null
-            entities.onCollectionChanged()
-            refreshCurrent()
+        store.access.switch {
+            requireOnline()
+            val wasActive = target.isActive || active.current() == target.id
+            // Niewysłane zmiany należą do otwartej kolekcji – nie wolno ich zgubić po cichu.
+            if (wasActive && store.hasAnyOps()) throw PendingChangesException()
+            val response = api.deleteGroup(target.id)
+            if (!response.isSuccessful) throw retrofit2.HttpException(response)
+            if (wasActive) {
+                // Serwer przypisał już nową kolekcję domyślną – przechodzimy na nią.
+                activate(null)
+                _current.value = null
+                entities.onCollectionChanged()
+                refreshCurrent()
+            }
         }
     }
 
@@ -236,7 +274,7 @@ class CollectionRepository @Inject constructor(
      * Przywraca kopię zapasową (plik ZIP z „Kopii zapasowych”) do NOWEJ kolekcji [name].
      * Serwer przyjmuje kopię tylko do pustej kolekcji, więc obecne dane się nie zmieniają.
      * [onProcessing] dostaje postęp odtwarzania na serwerze (0–100). Po sukcesie aplikacja
-     * przechodzi na nową kolekcję; po błędzie pusta kolekcja jest usuwana.
+     * przechodzi na nową kolekcję; kolekcję usuwamy tylko po potwierdzeniu błędu importu.
      */
     suspend fun restoreBackup(name: String, file: MultipartBody.Part, onProcessing: (Int) -> Unit): CollectionInfo = mutex.withLock {
         requireOnline()
@@ -246,22 +284,14 @@ class CollectionRepository @Inject constructor(
         val group = api.createGroup(GroupCreateDto(name.trim()))
         try {
             val started = api.importCollection(group.id, file)
-            var job = started
-            var failures = 0
-            while (job.status != "completed") {
-                if (job.status == "failed") throw BackupRestoreException(job.error)
-                onProcessing(job.progress)
-                delay(RESTORE_POLL_MS)
-                val next = runCatching { api.exportsOf(group.id).items.firstOrNull { it.id == started.id } }
-                    .onFailure { if (++failures > RESTORE_MAX_POLL_FAILURES) throw it }
-                    .getOrNull()
-                if (next != null) {
-                    job = next
-                    failures = 0
+            withTimeoutOrNull(RESTORE_TIMEOUT_MS) {
+                awaitImport(started, onProcessing) {
+                    delay(RESTORE_POLL_MS)
+                    api.exportsOf(group.id).items.firstOrNull { it.id == started.id }
                 }
-            }
-        } catch (e: Throwable) {
-            // Nie zostawiamy po sobie pustej (albo w połowie wypełnionej) kolekcji.
+            } ?: throw RestoreUnconfirmedException()
+        } catch (e: BackupRestoreException) {
+            // Brak odpowiedzi nie oznacza, że import się nie udał.
             withContext(NonCancellable) { runCatching { api.deleteGroup(group.id) } }
             throw e
         }
@@ -269,12 +299,20 @@ class CollectionRepository @Inject constructor(
         val finalCurrency = currency?.takeIf { it.isNotBlank() && it != group.currency }?.let { c ->
             runCatching { api.updateGroupOf(group.id, GroupUpdateDto(group.name, c)).currency }.getOrNull()
         } ?: group.currency
-        active.set(group.id)
-        store.clearAll()
-        val info = CollectionInfo(group.id, group.name, finalCurrency, isActive = true, isDefault = false, itemCount = null)
-        _current.value = info
-        entities.onCollectionChanged()
-        info
+        // Podczas długiego importu mogły dojść zmiany w dotychczasowej kolekcji.
+        val restored = CollectionInfo(group.id, group.name, finalCurrency, isActive = false, isDefault = false, itemCount = null)
+        try {
+            store.access.switch {
+                if (store.hasAnyOps()) return@switch restored
+                activate(group.id)
+                val info = restored.copy(isActive = true)
+                _current.value = info
+                entities.onCollectionChanged()
+                info
+            }
+        } catch (_: pl.homebox.client.data.offline.CollectionBusyException) {
+            restored
+        }
     }
 
     /** Po dołączeniu do kolekcji kodem: przełącz na nią (jeśli nie ma niewysłanych zmian). */

@@ -6,6 +6,8 @@ package pl.homebox.client.data.repository
 import pl.homebox.client.util.plural
 import pl.homebox.client.util.str
 import pl.homebox.client.R
+import pl.homebox.client.data.files.replaceCachedFile
+import pl.homebox.client.data.files.DownloadsSaver
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -67,7 +69,7 @@ class AttachmentRepository @Inject constructor(
         uris: List<Uri>,
         hasPrimaryPhoto: Boolean,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
-    ): UploadResult {
+    ): UploadResult = store.access.write {
         val compress = settings.compressPhotos.first()
         val realId = store.resolveId(entityId)
         var needPrimary = !hasPrimaryPhoto
@@ -114,7 +116,7 @@ class AttachmentRepository @Inject constructor(
         // Usuń kopie zdjęć z aparatu – są już na serwerze albo w kolejce.
         cleanupCaptures()
         entities.notifyExternalChange()
-        return UploadResult(failed = failed, queued = toQueue.size, lastError = lastError)
+        return@write UploadResult(failed = failed, queued = toQueue.size, lastError = lastError)
     }
 
     /** Wysłanie jednego zdjęcia z kolejki offline. */
@@ -211,16 +213,14 @@ class AttachmentRepository @Inject constructor(
      */
     suspend fun download(entityId: String, attachment: Attachment): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "attachments/${attachment.id}").apply { mkdirs() }
-        val safeName = attachment.title.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { attachment.id }
+        val safeName = DownloadsSaver.safeName(attachment.title.ifBlank { attachment.id })
         val target = File(dir, safeName)
         if (target.exists() && target.length() > 0 && !network.isOnline) return@withContext target
         val request = Request.Builder().url(ServerUrls.attachmentUrl(entityId, attachment.id)).build()
         try {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                val tmp = File(dir, "$safeName.part")
-                tmp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
-                tmp.renameTo(target)
+                replaceCachedFile(target, response.body.byteStream(), response.body.contentLength())
             }
         } catch (e: IOException) {
             if (target.exists() && target.length() > 0) return@withContext target

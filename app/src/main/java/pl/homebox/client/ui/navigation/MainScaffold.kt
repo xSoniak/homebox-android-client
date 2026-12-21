@@ -3,6 +3,9 @@
 
 package pl.homebox.client.ui.navigation
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -269,6 +272,20 @@ fun MainScaffold() {
 
     // Tryb offline / kolejka zmian – pastylka u góry ekranu.
     val offlineVm: OfflineViewModel = hiltViewModel()
+    val lostCollection by offlineVm.accessLost.collectAsStateWithLifecycle()
+    var acknowledged by rememberSaveable(lostCollection) { mutableStateOf(false) }
+    if (lostCollection != null && !acknowledged) {
+        AlertDialog(
+            onDismissRequest = { acknowledged = true },
+            title = { Text(str(R.string.collection_access_lost)) },
+            text = { Text(str(R.string.collection_access_help)) },
+            confirmButton = {
+                TextButton(onClick = { acknowledged = true }) {
+                    Text(str(R.string.common_close))
+                }
+            },
+        )
+    }
     val online by offlineVm.online.collectAsStateWithLifecycle()
     val queue by offlineVm.queue.collectAsStateWithLifecycle()
     val progress by offlineVm.progress.collectAsStateWithLifecycle()
@@ -292,7 +309,7 @@ fun MainScaffold() {
                 }
             }
             AnimatedVisibility(visible = moveMode.isActive, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                var lastCount by remember { mutableStateOf(moveMode.ids.size) }
+                var lastCount by remember { mutableIntStateOf(moveMode.ids.size) }
                 if (moveMode.isActive) lastCount = moveMode.ids.size
                 MoveBanner(
                     count = lastCount,

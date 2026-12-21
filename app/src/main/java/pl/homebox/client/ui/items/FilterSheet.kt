@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.items
 
+import androidx.compose.material3.SheetValue
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.background
@@ -42,7 +43,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +76,7 @@ fun FilterSheet(
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     var locationQuery by rememberSaveable { mutableStateOf("") }
     val locationRows: List<TreeRow> = remember(options.tree, locationQuery) {
         if (locationQuery.isBlank()) options.tree.allContainerRows() else options.tree.searchContainers(locationQuery)

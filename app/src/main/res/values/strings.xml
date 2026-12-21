@@ -2,7 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- English (domyślny) – plik generowany, kolejność alfabetyczna kluczy. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">HomeBox</string>
     <string name="admin_account">Account</string>
     <string name="admin_account_sub">Profile, password, API keys, sessions</string>
@@ -35,7 +35,10 @@
     <string name="admin_currency_search">e.g. EUR, euro, Germany</string>
     <string name="admin_current_password">Current password</string>
     <string name="admin_danger_zone">Danger zone</string>
-    <string name="admin_days">%1$d days</string>
+    <plurals name="admin_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="admin_delete_account">Delete account</string>
     <string name="admin_delete_account_note">Deleting the account cannot be undone. If you are the only member of a collection, all its data will be lost too.</string>
     <string name="admin_delete_account_text">The account %1$s will be permanently deleted from the server. This cannot be undone.</string>
@@ -101,7 +104,6 @@
     <string name="admin_notifiers_intro">HomeBox sends reminders (e.g. about an expiring warranty or maintenance) through services such as ntfy, Telegram, Discord, Gotify or e-mail. The address uses the Shoutrrr format, e.g. ntfy://ntfy.sh/my-topic or telegram://TOKEN@telegram?chats=ID.</string>
     <string name="admin_notifiers_sub">Warranty and maintenance notifications</string>
     <string name="admin_on_website">CSV import is available on the HomeBox website.</string>
-    <string name="admin_one_day">1 day</string>
     <string name="admin_one_year">1 year</string>
     <string name="admin_parent_tag">Parent tag</string>
     <string name="admin_password_changed">Password changed</string>
@@ -240,7 +242,7 @@
     <string name="detail_partial_note">No connection: only basic data is on the phone. Download full details in Settings → Offline mode.</string>
     <string name="detail_pending_note">Changes saved on the phone – they will be sent when the connection is back.</string>
     <string name="detail_pending_photos">Photos waiting to be sent (%1$d)</string>
-    <string name="detail_photos_failed">%1$d of %2$d not sent: %3$s</string>
+    <string name="detail_photos_failed">Photos not sent: %1$d of %2$d. %3$s</string>
     <string name="detail_photos_queued">No connection – photos saved on the phone, they will be sent automatically</string>
     <string name="detail_price">Price</string>
     <string name="detail_primary_set">Set as main photo</string>
@@ -280,7 +282,7 @@
     <string name="edit_not_set">not set</string>
     <string name="edit_partial_warning">No connection, and the full data of this object is not stored on the phone. Only the fields you change now will be sent – the rest stays unchanged.</string>
     <string name="edit_photos">Photos</string>
-    <string name="edit_photos_failed">Saved, but %1$d photo(s) could not be prepared. Try adding them again.</string>
+    <string name="edit_photos_failed">Saved. Photos that could not be prepared: %1$d. Try adding them again.</string>
     <string name="edit_remove_field">Remove field</string>
     <string name="edit_save_next">Save and add next</string>
     <string name="edit_saved_offline">No connection – saved on the phone. It will be sent automatically when the connection is back.</string>
@@ -384,7 +386,7 @@
     <string name="offline_send_now">Send now</string>
     <string name="offline_sending">Sending…</string>
     <string name="offline_sheet_empty">Everything sent – the server is up to date.</string>
-    <string name="offline_sheet_failed">The server rejected some changes. You can try again or discard them.</string>
+    <string name="offline_sheet_failed">Some changes are on hold. Check the reason below before retrying.</string>
     <string name="offline_sheet_offline">No connection to the server. You can keep adding and editing – everything will be sent automatically when the connection is back.</string>
     <string name="offline_sheet_sending">Changes are being sent to the server.</string>
     <string name="offline_sheet_title">Changes saved on the phone</string>
@@ -419,7 +421,8 @@
     <string name="scanner_hint">Point the camera at the QR code on a HomeBox label. Tap the image to focus.</string>
     <string name="scanner_label_homebox">HomeBox label</string>
     <string name="scanner_manual">Enter number manually</string>
-    <string name="scanner_manual_hint">e.g. 000-123 or the link from the label</string>
+    <!-- Numer zasobu HomeBox wymaga łącznika. -->
+    <string name="scanner_manual_hint" tools:ignore="TypographyDashes">e.g. 000-123 or the link from the label</string>
     <string name="scanner_manual_title">Enter asset number</string>
     <string name="scanner_not_found">Not found</string>
     <string name="scanner_not_found_text">There is no object for this label on the server (%1$s). It may have been deleted.</string>
@@ -457,7 +460,7 @@
     <string name="settings_logout_title">Sign out?</string>
     <string name="settings_offline_intro">The app keeps a copy of your HomeBox on the phone. Without signal (e.g. in the basement) you can browse, add and edit – changes are sent automatically when the connection is back.</string>
     <string name="settings_offline_never">Not downloaded yet</string>
-    <string name="settings_offline_stats">On the phone: %1$d objects, full details: %2$d</string>
+    <string name="settings_offline_stats">Objects on device: %1$d. Full details: %2$d</string>
     <string name="settings_offline_updated">Last update: %1$s</string>
     <string name="settings_primary_empty">The main address cannot be empty.</string>
     <string name="settings_primary_hint">E.g. the local network address</string>
@@ -478,7 +481,8 @@
     <string name="sort_name_desc">Name Z–A</string>
     <string name="sort_updated">Recently changed</string>
     <string name="tool_asset_ids">Assign missing asset numbers</string>
-    <string name="tool_asset_ids_sub">Objects without a number (#000-123) get the next free number.</string>
+    <!-- Numer zasobu HomeBox wymaga łącznika. -->
+    <string name="tool_asset_ids_sub" tools:ignore="TypographyDashes">Objects without a number (#000-123) get the next free number.</string>
     <string name="tool_import_refs">Fill in import identifiers</string>
     <string name="tool_import_refs_sub">Needed if you want to update items later with a CSV import.</string>
     <string name="tool_primary_photos">Set main photos</string>
@@ -581,7 +585,7 @@
     <string name="collection_default_name">%1$s’s home</string>
     <string name="register_title">New account</string>
     <string name="register_name">Your name</string>
-    <string name="register_password_hint">At least %1$d characters</string>
+    <string name="register_password_hint">Minimum password length: %1$d</string>
     <string name="register_repeat_password">Repeat password</string>
     <string name="register_invite_required">Invitation code</string>
     <string name="register_invite_optional">Invitation code (optional)</string>
@@ -865,4 +869,18 @@
     <string name="background_transfers_on">Continues after you leave the app, with progress in notifications.</string>
     <string name="background_transfers_off">Off – keep the app open until the download or restore finishes.</string>
     <string name="background_transfers_running">Continues in the background – progress in notifications.</string>
+    <string name="collection_access_lost">Collection access lost</string>
+    <string name="collection_access_help">Your local changes are still on this device. Restore access to sync them. To switch collections, open Locations and tap the collection name. You must send or discard pending changes first.</string>
+    <string name="queue_uncertain">Delivery unconfirmed. Check the server before retrying.</string>
+    <string name="queue_unreadable">Cannot read this change. It remains on this device.</string>
+    <string name="queue_photo_missing">The photo file is missing. The upload is paused.</string>
+    <string name="queue_confirm_retry">This will retry all failed changes. Check for items, tags and photos already saved on the server to avoid duplicates.</string>
+    <string name="restore_unconfirmed">The server did not confirm the import. The new collection was kept. Check its contents before retrying.</string>
+    <string name="entities_incomplete">The list changed or is incomplete. Refresh and try again.</string>
+    <string name="backup_restore_pending">Restored to “%1$s”. The current collection stays open because it has unsent changes.</string>
+    <string name="transfer_incomplete">Download incomplete. Check your connection and try again.</string>
+    <string name="offline_incomplete">Some details or thumbnails could not be saved. Download again to complete the offline copy.</string>
+    <string name="contents_changed">Contents changed. Review them and confirm again.</string>
+    <string name="contents_unknown">Could not check the contents. Close this dialog and try again.</string>
+    <string name="collection_busy">A save or collection switch is in progress. Try again shortly.</string>
 </resources>

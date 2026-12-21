@@ -5,14 +5,12 @@ package pl.homebox.client.data.remote
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
+import okhttp3.Request
 import okhttp3.Response
 import pl.homebox.client.data.local.SettingsRepository
 import pl.homebox.client.di.ApplicationScope
@@ -32,9 +30,18 @@ class ActiveCollection @Inject constructor(
     private val _id = MutableStateFlow<String?>(null)
     val id: StateFlow<String?> = _id.asStateFlow()
 
+    private val _accessLost = MutableStateFlow<String?>(null)
+    val accessLost = _accessLost.asStateFlow()
+
+    // Kolekcja i jej kolejka pozostają wybrane do świadomego przełączenia przez użytkownika.
+    fun onAccessLost(id: String) {
+        if (_id.value == id) _accessLost.value = id
+    }
+
     init {
         scope.launch {
             settings.activeCollection.collect {
+                if (_id.value != it) _accessLost.value = null
                 _id.value = it
                 loaded = true
             }
@@ -47,23 +54,9 @@ class ActiveCollection @Inject constructor(
         return _id.value
     }
 
-    private val _accessLost = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-
-    /** Serwer odmówił dostępu do wybranej kolekcji (usunięta, odebrano członkostwo, inne konto). */
-    val accessLost: SharedFlow<Unit> = _accessLost.asSharedFlow()
-
-    /** Wraca do kolekcji domyślnej konta, jeśli [id] nadal jest wybraną kolekcją. */
-    fun onAccessLost(id: String) {
-        synchronized(this) {
-            if (_id.value != id) return
-            runBlocking { settings.setActiveCollection(null) }
-            _id.value = null
-        }
-        _accessLost.tryEmit(Unit)
-    }
-
     suspend fun set(id: String?) {
         settings.setActiveCollection(id)
+        _accessLost.value = null
         _id.value = id
         loaded = true
     }
@@ -77,22 +70,30 @@ class ActiveCollection @Inject constructor(
 class TenantInterceptor @Inject constructor(
     private val collection: ActiveCollection,
 ) : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        if (request.url.host != ServerUrls.PLACEHOLDER_HOST || request.header(HEADER) != null) return chain.proceed(request)
-        val id = collection.current() ?: return chain.proceed(request)
-        val response = chain.proceed(request.newBuilder().header(HEADER, id).build())
-        // Brak dostępu do zapamiętanej kolekcji (np. właściciel usunął nas z niej) – zamiast
-        // wiecznego „brak uprawnień” wracamy do kolekcji domyślnej i ponawiamy zapytanie.
-        if (response.code == 403 && response.peekBody(1024).string().contains("requested tenant", ignoreCase = true)) {
-            response.close()
-            collection.onAccessLost(id)
-            return chain.proceed(request)
-        }
-        return response
-    }
+    override fun intercept(chain: Interceptor.Chain): Response =
+        send(chain.request(), collection::current, collection::onAccessLost, chain::proceed)
 
     companion object {
         const val HEADER = "X-Tenant"
+
+        internal fun send(
+            request: Request,
+            current: () -> String?,
+            onAccessLost: (String) -> Unit,
+            proceed: (Request) -> Response,
+        ): Response {
+            if (request.url.host != ServerUrls.PLACEHOLDER_HOST || request.header(HEADER) != null) return proceed(request)
+            // Lista kolekcji i dane konta muszą działać także po odebraniu członkostwa.
+            if (request.method == "GET" && request.url.encodedPath in accountReads) return proceed(request)
+            val id = current() ?: return proceed(request)
+            val response = proceed(request.newBuilder().header(HEADER, id).build())
+            // Nie ponawiaj nawet odczytu w innej kolekcji — wynik mógłby trafić do złej kopii offline.
+            if (response.code == 403 && response.peekBody(1024).string().contains("requested tenant", ignoreCase = true)) {
+                onAccessLost(id)
+            }
+            return response
+        }
+
+        private val accountReads = setOf("/api/v1/groups/all", "/api/v1/users/self")
     }
 }

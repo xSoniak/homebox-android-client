@@ -6,6 +6,7 @@ package pl.homebox.client.data.remote
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import okio.BufferedSink
@@ -21,20 +22,22 @@ import javax.inject.Singleton
 @Singleton
 class JsonContentTypeInterceptor @Inject constructor() : Interceptor {
 
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
-        val body = request.body ?: return chain.proceed(request)
+    override fun intercept(chain: Interceptor.Chain): Response = chain.proceed(prepare(chain.request()))
+
+    internal fun prepare(request: Request): Request {
+        val body = request.body ?: return request
         val type = body.contentType()
-        if (type == null || type.type != "application" || type.subtype != "json" || type.charset() == null) {
-            return chain.proceed(request)
-        }
-        val plainBody = object : RequestBody() {
-            override fun contentType(): MediaType = PLAIN_JSON
+        val json = type?.type == "application" && type.subtype == "json" && type.charset() != null
+        // Zdjęcie może już być na serwerze, nawet gdy zniknęła odpowiedź HTTP.
+        val upload = request.method == "POST" && type?.type == "multipart"
+        if (!json && !upload) return request
+        val preparedBody = object : RequestBody() {
+            override fun contentType(): MediaType? = if (json) PLAIN_JSON else type
             override fun contentLength(): Long = body.contentLength()
-            override fun isOneShot(): Boolean = body.isOneShot()
+            override fun isOneShot(): Boolean = upload || body.isOneShot()
             override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
         }
-        return chain.proceed(request.newBuilder().method(request.method, plainBody).build())
+        return request.newBuilder().method(request.method, preparedBody).build()
     }
 
     private companion object {

@@ -3,6 +3,8 @@
 
 package pl.homebox.client.ui.components
 
+import androidx.core.graphics.set
+import androidx.core.graphics.createBitmap
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.foundation.Image
@@ -23,7 +25,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /** Kod QR z tekstu [content] (czarny na białym, z marginesem – czytelny także w ciemnym motywie). */
 @Composable
-fun QrImage(content: String, contentDescription: String?, size: Dp = 200.dp, modifier: Modifier = Modifier) {
+fun QrImage(content: String, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = 200.dp) {
     val bitmap = remember(content) { qrBitmap(content) }
     Image(
         bitmap = bitmap.asImageBitmap(),
@@ -45,10 +47,10 @@ private fun qrBitmap(content: String): Bitmap {
             EncodeHintType.CHARACTER_SET to "UTF-8",
         ),
     )
-    val bitmap = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(matrix.width, matrix.height)
     for (y in 0 until matrix.height) {
         for (x in 0 until matrix.width) {
-            bitmap.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
+            bitmap[x, y] = if (matrix[x, y]) Color.BLACK else Color.WHITE
         }
     }
     return bitmap

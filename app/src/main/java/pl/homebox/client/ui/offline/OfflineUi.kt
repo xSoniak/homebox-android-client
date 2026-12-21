@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import pl.homebox.client.data.remote.ActiveCollection
 import pl.homebox.client.data.offline.NetworkStatus
 import pl.homebox.client.data.offline.QueuedOp
 import pl.homebox.client.data.offline.SyncManager
@@ -69,7 +70,9 @@ import javax.inject.Inject
 class OfflineViewModel @Inject constructor(
     private val sync: SyncManager,
     network: NetworkStatus,
+    active: ActiveCollection,
 ) : ViewModel() {
+    val accessLost = active.accessLost
     val online: StateFlow<Boolean> = network.online
     val queue: StateFlow<List<QueuedOp>> = sync.queue.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val progress: StateFlow<Pair<Int, Int>?> = sync.syncProgress
@@ -160,7 +163,24 @@ fun PendingChangesSheet(
     onDismiss: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf<QueuedOp?>(null) }
+    var confirmRetry by remember { mutableStateOf(false) }
     val failed = queue.count { it.failed }
+    if (confirmRetry && failed > 0) {
+        AlertDialog(
+            onDismissRequest = { confirmRetry = false },
+            title = { Text(str(R.string.offline_retry_failed)) },
+            text = { Text(str(R.string.queue_confirm_retry)) },
+            confirmButton = {
+                TextButton(enabled = !syncing, onClick = {
+                    confirmRetry = false
+                    onRetryFailed()
+                }) { Text(str(R.string.offline_retry_failed)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRetry = false }) { Text(str(R.string.common_cancel)) }
+            },
+        )
+    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding()) {
             Text(str(R.string.offline_sheet_title), style = MaterialTheme.typography.titleLarge)
@@ -169,7 +189,7 @@ fun PendingChangesSheet(
                 when {
                     !online -> str(R.string.offline_sheet_offline)
                     queue.isEmpty() -> str(R.string.offline_sheet_empty)
-                    failed > 0 -> str(R.string.offline_sheet_failed)
+                    !syncing && failed > 0 -> str(R.string.offline_sheet_failed)
                     else -> str(R.string.offline_sheet_sending)
                 },
                 style = MaterialTheme.typography.bodyMedium,
@@ -183,7 +203,7 @@ fun PendingChangesSheet(
                     Text(if (syncing) str(R.string.offline_sending) else str(R.string.offline_send_now))
                 }
                 if (failed > 0) {
-                    OutlinedButton(onClick = onRetryFailed, enabled = !syncing) {
+                    OutlinedButton(onClick = { confirmRetry = true }, enabled = !syncing) {
                         Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(str(R.string.offline_retry_failed))

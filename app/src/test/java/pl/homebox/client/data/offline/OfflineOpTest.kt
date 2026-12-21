@@ -11,6 +11,23 @@ import pl.homebox.client.domain.model.EntityForm
 
 class OfflineOpTest {
 
+    @Test
+    fun replacementOnlyForSameQuantityTarget() {
+        val next = OfflineOp.Quantity("a", 7.0)
+        assertTrue(next.supersedes(OfflineOp.Quantity("a", 6.0)))
+        assertTrue(!next.supersedes(OfflineOp.Quantity("b", 6.0)))
+        assertTrue(!next.supersedes(OfflineOp.Archive("a", true)))
+        assertTrue(!next.supersedes(null))
+    }
+
+    @Test
+    fun uncertainCreatesAndUploadsRequireConfirmation() {
+        assertTrue(OfflineOp.Create("local-a", EntityForm(name = "A")).needsConfirmation())
+        assertTrue(OfflineOp.CreateTag("local-b", "B").needsConfirmation())
+        assertTrue(OfflineOp.Photos("id", emptyList(), false).needsConfirmation())
+        assertTrue(!OfflineOp.Quantity("id", 1.0).needsConfirmation())
+    }
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Test
@@ -91,7 +108,7 @@ class OfflineOpTest {
             assertTrue("server" in remapped.referencedIds())
             assertTrue(local !in remapped.referencedIds())
         }
-        val tags = (ops[0] as OfflineOp.Tags).remap(localTag, "server-tag") as OfflineOp.Tags
+        val tags = (ops[0] as OfflineOp.Tags).remap(localTag, "server-tag")
         assertEquals(setOf("server-tag"), tags.add)
         // Usunięty obiekt (remap na null) wypada z listy.
         assertEquals(listOf("a"), (ops[1].remap(local, null) as OfflineOp.QuantityMany).ids)

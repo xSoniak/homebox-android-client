@@ -3,6 +3,8 @@
 
 package pl.homebox.client.data.local.db
 
+import pl.homebox.client.domain.model.FlatEntity
+import pl.homebox.client.domain.model.ValueEntity
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -78,19 +80,42 @@ data class PendingOpRow(
     val label: String,
     /** JSON z [pl.homebox.client.data.offline.OfflineOp]. */
     val payload: String,
-    /** Gdy wysłanie się nie udało z powodu błędu serwera (nie braku sieci). */
+    /** Powód wstrzymania automatycznych prób, w tym brak potwierdzenia zapisu. */
     val error: String? = null,
     val attempts: Int = 0,
 ) {
     val failed: Boolean get() = error != null
 }
 
-data class DetailStamp(val id: String, val updatedAt: String?)
+data class ThumbnailTarget(val id: String, val thumbnailId: String)
+data class EntityTags(val id: String, val tagIds: String)
 
 @Dao
 interface EntityDao {
     @Query("SELECT * FROM entities")
     suspend fun all(): List<EntityRow>
+
+    @Query("SELECT id, name, parentId, isLocation, archived, typeId FROM entities")
+    suspend fun treeRows(): List<FlatEntity>
+
+    @Query("SELECT id, name, parentId, isLocation, archived, quantity, purchasePrice AS price FROM entities WHERE archived = 0")
+    suspend fun values(): List<ValueEntity>
+
+    @Query("SELECT id FROM entities WHERE pending = 1 OR localOnly = 1")
+    suspend fun pendingIds(): List<String>
+
+    @Query("SELECT id, tagIds FROM entities WHERE id IN (:ids)")
+    suspend fun tagsFor(ids: List<String>): List<EntityTags>
+
+    @Query("SELECT id, thumbnailId FROM entities WHERE localOnly = 0 AND thumbnailId IS NOT NULL")
+    suspend fun thumbnails(): List<ThumbnailTarget>
+
+    @Query("""
+        SELECT e.id FROM entities e LEFT JOIN details d ON d.id = e.id
+        WHERE e.localOnly = 0 AND e.pending = 0 AND e.archived = 0
+        AND (d.id IS NULL OR d.updatedAt IS NOT e.updatedAt)
+    """)
+    suspend fun staleDetailIds(): List<String>
 
     @Query("SELECT * FROM entities WHERE id = :id")
     suspend fun get(id: String): EntityRow?
@@ -137,9 +162,6 @@ interface EntityDao {
 interface DetailDao {
     @Query("SELECT * FROM details WHERE id = :id")
     suspend fun get(id: String): DetailRow?
-
-    @Query("SELECT id, updatedAt FROM details")
-    suspend fun stamps(): List<DetailStamp>
 
     @Query("SELECT COUNT(*) FROM details")
     fun observeCount(): Flow<Int>
@@ -193,8 +215,11 @@ interface PendingOpDao {
     @Query("DELETE FROM pending_ops WHERE id = :id")
     suspend fun delete(id: Long)
 
-    @Query("UPDATE pending_ops SET error = NULL")
-    suspend fun clearErrors()
+    @Query("UPDATE pending_ops SET error = :message WHERE id = :id")
+    suspend fun setError(id: Long, message: String?): Int
+
+    @Query("SELECT * FROM pending_ops ORDER BY id DESC LIMIT 1")
+    suspend fun last(): PendingOpRow?
 }
 
 @Database(

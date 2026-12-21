@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.scanner
 
+import androidx.camera.view.TapToFocusInfo
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import android.Manifest
@@ -236,9 +237,9 @@ private fun CameraPreview(onFrame: (List<String>) -> Unit) {
             zoom = z.zoomRatio
             maxZoom = z.maxZoomRatio
         }
-        val focusObserver = Observer<Int> { st ->
+        val focusObserver = Observer<TapToFocusInfo> { info ->
             val at = lastTap ?: return@Observer
-            focus = when (st) {
+            focus = when (info.focusState) {
                 CameraController.TAP_TO_FOCUS_STARTED -> FocusMark(at, FocusMark.State.Focusing)
                 CameraController.TAP_TO_FOCUS_FOCUSED -> FocusMark(at, FocusMark.State.Focused)
                 CameraController.TAP_TO_FOCUS_NOT_FOCUSED, CameraController.TAP_TO_FOCUS_FAILED -> FocusMark(at, FocusMark.State.Failed)
@@ -246,10 +247,10 @@ private fun CameraPreview(onFrame: (List<String>) -> Unit) {
             }
         }
         controller.zoomState.observe(lifecycleOwner, zoomObserver)
-        controller.tapToFocusState.observe(lifecycleOwner, focusObserver)
+        controller.tapToFocusInfoState.observe(lifecycleOwner, focusObserver)
         onDispose {
             controller.zoomState.removeObserver(zoomObserver)
-            controller.tapToFocusState.removeObserver(focusObserver)
+            controller.tapToFocusInfoState.removeObserver(focusObserver)
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
         }

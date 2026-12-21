@@ -100,12 +100,16 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 
 ### Krok 2. Wybierz właściwy plik
 
-Pliki są w `app/build/outputs/apk/release/` (albo `…/apk/debug/`):
+W [najnowszym wydaniu](../../releases/latest) wybierz plik z końcówką `arm64` dla większości telefonów,
+`uniwersalny` dla wszystkich obsługiwanych architektur lub `x86_64` dla emulatora x86-64.
+Przed aktualizacją sprawdź kolejkę offline. Zainstaluj APK bez odinstalowywania poprzedniej wersji.
+
+Po samodzielnym zbudowaniu aplikacji pliki są w `app/build/outputs/apk/release/` (albo `…/apk/debug/`):
 
 | Plik | Dla kogo |
 |---|---|
-| `app-arm64-v8a-release.apk` (ok. 4 MB) | **prawie każdy telefon z ostatnich lat – weź ten** |
-| `app-universal-release.apk` (ok. 4 MB) | gdy instalacja tamtego zgłosi „aplikacja niezgodna z urządzeniem”, oraz stare telefony 32-bitowe |
+| `app-arm64-v8a-release.apk` | **prawie każdy telefon z ostatnich lat – weź ten** |
+| `app-universal-release.apk` | gdy instalacja tamtego zgłosi „aplikacja niezgodna z urządzeniem”, oraz stare telefony 32-bitowe |
 | `app-x86_64-release.apk` | emulator na komputerze |
 
 Pliki dla jednego typu procesora ważą ok. 5 MB, plik uniwersalny ok. 7,5 MB – biblioteka skanera jest kodem natywnym,
@@ -199,8 +203,10 @@ Nie musisz wpisywać `http://`. Adres IP dostanie `http://`, a domena `https://`
 - **Po powrocie zasięgu** zmiany wysyłają się same, w kolejności, w jakiej je zrobiono.
   Edycja zmienia na serwerze tylko pola, które faktycznie poprawiono, więc nie nadpisze zmian zrobionych w międzyczasie
   w innych polach (np. z komputera).
-- **Dotknięcie pastylki** otwiera listę zmian: *Wyślij teraz*, *Ponów nieudane* (gdy serwer coś odrzucił,
-  np. obiekt w międzyczasie usunięto) i 🗑 *Odrzuć zmianę*.
+- **Dotknij pastylki**, aby sprawdzić oczekujące zmiany. Jeśli brakuje potwierdzenia utworzenia
+  przedmiotu, tagu lub wysłania zdjęcia, sprawdź na serwerze, co już się zapisało.
+  Po utracie odpowiedzi aplikacja blokuje automatyczne powtórzenie wysyłki pliku.
+  Przycisk *Ponów nieudane* ponawia wszystkie wstrzymane zmiany i może utworzyć duplikaty.
 - **Ustawienia → Tryb offline → „Pobierz wszystko teraz”:** pobiera od razu pełną kopię ze szczegółami i miniaturami.
   Warto to zrobić przed zejściem do piwnicy, zwłaszcza na danych komórkowych.
 - **Nie działa offline:** ustawianie zdjęcia głównego i usuwanie zdjęć. Załączniki PDF działają, jeśli były już raz otwarte.
@@ -254,8 +260,10 @@ Kolekcja to osobny „dom” w HomeBox: własne lokalizacje, przedmioty, tagi i 
   aplikacja przełącza się na domyślną. Usuwać może tylko właściciel kolekcji.
 - **Kolekcja bez typów** (np. założona na stronie): nad drzewem pojawia się karta z przyciskiem „Utwórz podstawowe typy”.
 - **Kopia offline** przechowuje wybraną kolekcję. Po przełączeniu pobiera się od nowa. Gdy w telefonie czekają
-  niewysłane zmiany, przełączenie jest zablokowane, dopóki się nie wyślą.
-- Technicznie: wybrana kolekcja idzie w każdym zapytaniu jako nagłówek `X-Tenant` (tak samo robi strona HomeBox).
+  niewysłane zmiany, przed przełączeniem trzeba je wysłać albo odrzucić.
+- **Po utracie dostępu do wybranej kolekcji** aplikacja zachowuje kolejkę i zdjęcia na telefonie.
+  Aby je wysłać, poproś właściciela o przywrócenie dostępu. Wylogowanie usuwa niewysłane zmiany.
+- Zapytania dotyczące wybranej kolekcji zawierają nagłówek `X-Tenant`. Listę kolekcji i dane konta aplikacja pobiera bez tego nagłówka.
 
 ### Konta i zaproszenia
 
@@ -424,7 +432,7 @@ app/src/main/res/values/strings.xml      teksty angielskie (domyślne)
 app/src/main/res/values-pl/strings.xml   teksty polskie
 ```
 
-Testy jednostkowe: `./gradlew testDebugUnitTest` (39 testów: adresy, drzewo, łączenie zmian, kolejka offline, parser kodów, układ etykiet, kody zaproszeń).
+Testy jednostkowe uruchomisz poleceniem `./gradlew testDebugUnitTest`. Testy na emulatorze obejmują też migrację bazy i kolejkę zmian offline.
 
 ## Endpointy API (HomeBox 0.27, zweryfikowane na żywym serwerze)
 

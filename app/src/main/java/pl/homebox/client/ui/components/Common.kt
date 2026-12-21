@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.components
 
+import androidx.core.graphics.toColorInt
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.background
@@ -132,7 +133,7 @@ fun EntityThumbnail(
 /** Kolor tagu z serwera ("#00ff88") lub null. */
 fun parseTagColor(hex: String?): Color? {
     if (hex.isNullOrBlank()) return null
-    return runCatching { Color(android.graphics.Color.parseColor(hex.trim())) }.getOrNull()
+    return runCatching { Color(hex.trim().toColorInt()) }.getOrNull()
 }
 
 /** Mała „pigułka” z nazwą tagu i kolorową kropką. */

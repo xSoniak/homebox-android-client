@@ -46,6 +46,10 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
   the server is reachable again. Objects created offline get temporary IDs that are remapped after upload,
   so you can create a new box offline and immediately put items into it. Edits are merged with the current
   server state (three-way merge), so only the fields you changed are overwritten.
+  The app blocks automatic replays of file uploads after a lost response.
+  If an item, tag or photo upload is unconfirmed, check the server before retrying all failed changes to avoid duplicates.
+  If you lose access to a selected collection, the app keeps its queue and photos on the device.
+  Restore access to sync them. Signing out discards unsent changes.
 - **Select several items** (long press) – move them all to another box or room in one go, add or remove **tags**
   (tri-state: tags only some of them have stay untouched), set the **quantity**, **archive** them or print their labels.
   Bulk changes also work offline. Moving works like a file manager: pick *Move*, browse to the target in the
@@ -88,7 +92,10 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
 
 ## Installation
 
-Download an APK from [Releases](../../releases) or build it yourself (below).
+Download a signed APK from the [latest release](../../releases/latest) or build it yourself (below).
+Choose `arm64` for most phones, `uniwersalny` for all supported architectures or `x86_64` for an x86-64 emulator.
+Install over the existing app to keep your data. Check the offline queue before updating.
+The table below lists the filenames produced by a local build.
 
 Versions are numbered **YY.x.y**: the year of the release (`26` = 2026), the major version (new features) and
 fixes – e.g. `26.1.0`, `26.1.1`. Before that the app used `0.x` numbers (last: `0.7.1`); updating over them works normally.

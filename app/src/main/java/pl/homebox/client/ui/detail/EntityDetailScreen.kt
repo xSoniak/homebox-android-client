@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.detail
 
+import androidx.core.net.toUri
 import pl.homebox.client.ui.components.rememberDownloadsAccess
 import pl.homebox.client.ui.components.openSavedFile
 import androidx.compose.material.icons.outlined.Download
@@ -381,7 +382,7 @@ fun EntityDetailScreen(
     }
 
     pickedDocument?.let { uriText ->
-        val uri = remember(uriText) { android.net.Uri.parse(uriText) }
+        val uri = remember(uriText) { uriText.toUri() }
         AddDocumentDialog(
             fileName = remember(uriText) { viewModel.fileName(uri) },
             onConfirm = { type, title ->
@@ -411,7 +412,6 @@ fun EntityDetailScreen(
     if (confirmDelete && entity != null) {
         DeleteDialog(
             name = entity.name,
-            childCount = entity.children.size,
             contentsCount = state.contentsCount,
             parentName = entity.parent?.name,
             deleting = state.isDeleting,
@@ -833,7 +833,6 @@ private fun QuantityStepper(quantity: Double, onDelta: (Int) -> Unit) {
 @Composable
 private fun DeleteDialog(
     name: String,
-    childCount: Int,
     /** Wszystko w środku, na każdym poziomie (null = jeszcze liczone). */
     contentsCount: Int?,
     parentName: String?,
@@ -843,7 +842,7 @@ private fun DeleteDialog(
 ) {
     var mode by rememberSaveable { mutableStateOf(DeleteMode.MOVE_UP) }
     var confirmAll by rememberSaveable { mutableStateOf(false) }
-    val total = maxOf(childCount, contentsCount ?: 0)
+    val total = contentsCount ?: 0
     val hasContents = total > 0
 
     if (confirmAll) {
@@ -892,6 +891,8 @@ private fun DeleteDialog(
                     ModeOption(mode == DeleteMode.WITH_CONTENTS, str(R.string.detail_delete_with_contents), danger = true) {
                         mode = DeleteMode.WITH_CONTENTS
                     }
+                } else if (contentsCount == -1) {
+                    Text(str(R.string.contents_unknown))
                 } else if (contentsCount == null) {
                     // Liczenie zawartości trwa chwilę – bez tego nie wiadomo, czy pokazać wybór.
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -907,7 +908,7 @@ private fun DeleteDialog(
                         else -> onConfirm(mode)
                     }
                 },
-                enabled = !deleting && contentsCount != null,
+                enabled = !deleting && contentsCount != null && contentsCount >= 0,
             ) {
                 Text(str(R.string.common_delete), color = MaterialTheme.colorScheme.error)
             }

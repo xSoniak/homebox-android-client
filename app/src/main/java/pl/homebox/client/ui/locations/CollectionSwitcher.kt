@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.locations
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.clickable
 import android.content.Context
 import android.content.Intent
@@ -240,7 +241,7 @@ class CollectionsViewModel @Inject constructor(
 
 /** Nagłówek „🏠 Dom ▾” nad drzewem lokalizacji – dotknięcie otwiera listę kolekcji. */
 @Composable
-fun CollectionHeader(vm: CollectionsViewModel = hiltViewModel(), modifier: Modifier = Modifier) {
+fun CollectionHeader(modifier: Modifier = Modifier, vm: CollectionsViewModel = hiltViewModel()) {
     val current by vm.current.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(false) }
@@ -570,8 +571,8 @@ private fun InviteDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var uses by rememberSaveable { mutableStateOf(1) }
-    var days by rememberSaveable { mutableStateOf(7) }
+    var uses by rememberSaveable { mutableIntStateOf(1) }
+    var days by rememberSaveable { mutableIntStateOf(7) }
     val inv = state.invitation
     AlertDialog(
         onDismissRequest = { if (!state.working) onDismiss() },

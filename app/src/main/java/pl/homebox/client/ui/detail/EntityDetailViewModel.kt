@@ -14,8 +14,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import pl.homebox.client.di.ApplicationScope
+import pl.homebox.client.data.remote.ActiveCollection
+import pl.homebox.client.data.repository.SessionManager
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +96,9 @@ class EntityDetailViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val overview: OverviewRepository,
     private val saver: DownloadsSaver,
+    @ApplicationScope private val appScope: CoroutineScope,
+    private val session: SessionManager,
+    private val collection: ActiveCollection,
 ) : ViewModel() {
 
     val entityId: String = savedStateHandle.toRoute<EntityDetailRoute>().id
@@ -100,7 +109,9 @@ class EntityDetailViewModel @Inject constructor(
     private val _events = Channel<DetailEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
 
-    private var quantityJob: Job? = null
+    private var quantityWrites = 0
+    private val quantityMutex = Mutex()
+    private var quantityRevision = 0L
     private var deleted = false
 
     init {
@@ -142,10 +153,17 @@ class EntityDetailViewModel @Inject constructor(
         _state.update {
             it.copy(isLoading = it.data == null && !silent, isRefreshing = pullToRefresh, error = null)
         }
+        val revision = quantityRevision
         viewModelScope.launch {
             try {
                 val result = repository.getEntity(entityId)
-                _state.update { it.copy(data = result, isLoading = false, isRefreshing = false) }
+                _state.update {
+                    val local = it.data?.entity?.quantity
+                    val data = if (local != null && (quantityWrites > 0 || revision != quantityRevision)) {
+                        result.copy(entity = result.entity.copy(quantity = local))
+                    } else result
+                    it.copy(data = data, isLoading = false, isRefreshing = false)
+                }
                 loadMaintenance()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -172,24 +190,43 @@ class EntityDetailViewModel @Inject constructor(
         val newQty = (current.entity.quantity + delta).coerceAtLeast(0.0)
         if (newQty == current.entity.quantity) return
         _state.update { it.copy(data = current.copy(entity = current.entity.copy(quantity = newQty))) }
-        quantityJob?.cancel()
-        quantityJob = viewModelScope.launch {
-            delay(600)
-            try {
-                repository.setQuantity(entityId, newQty, current.entity.name)
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update { it.copy(message = str(R.string.detail_qty_failed, e.toUserMessage())) }
-                load(silent = true)
+        val revision = ++quantityRevision
+        val owner = session.state.value
+        val tenant = collection.id.value
+        quantityWrites++
+        appScope.launch(Dispatchers.Main.immediate) {
+            quantityMutex.withLock {
+                try {
+                    if (owner !== session.state.value || tenant != collection.id.value || deleted) return@launch
+                    repository.setQuantity(entityId, newQty, current.entity.name)
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (revision == quantityRevision) {
+                        _state.update { it.copy(message = str(R.string.detail_qty_failed, e.toUserMessage())) }
+                        load(silent = true)
+                    }
+                } finally {
+                    quantityWrites--
+                }
             }
         }
     }
 
+    private var confirmedContents = emptySet<String>()
+    private var countJob: Job? = null
+
     /** Liczy zawartość (z pudełkami w środku) przed pokazaniem okna usuwania. */
     fun countContents() {
-        viewModelScope.launch {
-            val n = runCatching { repository.countContents(entityId) }.getOrDefault(0)
-            _state.update { it.copy(contentsCount = n) }
+        countJob?.cancel()
+        _state.update { it.copy(contentsCount = null) }
+        countJob = viewModelScope.launch {
+            try {
+                confirmedContents = repository.deletionContents(entityId).map { it.first }.toSet()
+                _state.update { it.copy(contentsCount = confirmedContents.size) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.update { it.copy(contentsCount = -1, message = e.toUserMessage()) }
+            }
         }
     }
 
@@ -205,7 +242,7 @@ class EntityDetailViewModel @Inject constructor(
             try {
                 deleted = true
                 when (mode) {
-                    DeleteMode.WITH_CONTENTS -> repository.deleteWithContents(entity.id, entity.name)
+                    DeleteMode.WITH_CONTENTS -> repository.deleteWithContents(entity.id, entity.name, confirmedContents)
                     else -> repository.deleteEntity(
                         entity.id,
                         moveChildrenTo = entity.parent?.id,

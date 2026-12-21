@@ -3,6 +3,8 @@
 
 package pl.homebox.client.ui.admin
 
+import pl.homebox.client.util.plural
+import androidx.compose.runtime.mutableIntStateOf
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.clickable
@@ -313,7 +315,7 @@ private fun CurrencyPicker(currencies: List<CurrencyDto>, onPick: (String) -> Un
 private fun NewInvitationDialog(onCreate: (uses: Int, days: Int) -> Unit, onDismiss: () -> Unit) {
     var uses by rememberSaveable { mutableStateOf("1") }
     val dayOptions = listOf(1, 7, 30)
-    var selected by rememberSaveable { mutableStateOf(1) }
+    var selected by rememberSaveable { mutableIntStateOf(1) }
     val usesValue = uses.trim().toIntOrNull()?.takeIf { it in 1..100 }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -335,7 +337,7 @@ private fun NewInvitationDialog(onCreate: (uses: Int, days: Int) -> Unit, onDism
                             selected = selected == i,
                             onClick = { selected = i },
                             shape = SegmentedButtonDefaults.itemShape(i, dayOptions.size),
-                        ) { Text(if (d == 1) str(R.string.admin_one_day) else str(R.string.admin_days, d)) }
+                        ) { Text(plural(R.plurals.admin_days, d)) }
                     }
                 }
             }

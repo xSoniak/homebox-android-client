@@ -435,7 +435,7 @@ private fun RestoreProgress(state: RestoreState, background: Boolean, onDismiss:
                 Text(keepOpenHint(background), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is RestoreState.Done -> {
-                Text(str(R.string.backup_restore_done, state.collectionName), style = MaterialTheme.typography.bodyMedium)
+                Text(state.message, style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = onDismiss) { Text(str(R.string.common_ok)) }
             }
             is RestoreState.Failed -> {

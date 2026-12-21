@@ -3,6 +3,9 @@
 
 package pl.homebox.client.data.labels
 
+import androidx.core.graphics.withTranslation
+import androidx.core.graphics.withClip
+import androidx.core.graphics.createBitmap
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -78,11 +81,10 @@ object LabelPdfWriter {
                 val canvas = page.canvas
                 labels.forEach { (label, rectMm) ->
                     val rect = rectMm.toPoints()
-                    canvas.save()
-                    canvas.clipRect(RectF(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat()))
-                    drawLabel(canvas, rect, label.data)
-                    if (options.frames) drawFrame(canvas, rect)
-                    canvas.restore()
+                    canvas.withClip(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat()) {
+                        drawLabel(canvas, rect, label.data)
+                        if (options.frames) drawFrame(canvas, rect)
+                    }
                 }
                 document.finishPage(page)
             }
@@ -101,7 +103,7 @@ object LabelPdfWriter {
                 if (renderer.pageCount == 0) return@use null
                 renderer.openPage(0).use { page ->
                     val height = (widthPx.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
-                    val bitmap = Bitmap.createBitmap(widthPx, height, Bitmap.Config.ARGB_8888)
+                    val bitmap = createBitmap(widthPx, height)
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     bitmap
@@ -151,16 +153,12 @@ object LabelPdfWriter {
         }
         val total = blocks.sumOf { it.height } + gap(titleSize) * (blocks.size - 1)
         var y = top + max(0f, (height - total) / 2f)
-        canvas.save()
-        canvas.clipRect(left, top, left + width, top + height)
-        for (block in blocks) {
-            canvas.save()
-            canvas.translate(left, y)
-            block.draw(canvas)
-            canvas.restore()
-            y += block.height + gap(titleSize)
+        canvas.withClip(left, top, left + width, top + height) {
+            for (block in blocks) {
+                canvas.withTranslation(left, y) { block.draw(canvas) }
+                y += block.height + gap(titleSize)
+            }
         }
-        canvas.restore()
     }
 
     private fun longestWordWidth(text: String, paint: TextPaint): Float =

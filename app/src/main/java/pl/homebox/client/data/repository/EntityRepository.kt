@@ -6,10 +6,6 @@ package pl.homebox.client.data.repository
 import pl.homebox.client.util.plural
 import pl.homebox.client.util.str
 import pl.homebox.client.R
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineScope
-import pl.homebox.client.di.ApplicationScope
-import pl.homebox.client.data.remote.ActiveCollection
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import kotlinx.coroutines.async
@@ -34,6 +30,7 @@ import pl.homebox.client.data.remote.HomeBoxApi
 import pl.homebox.client.data.remote.dto.CustomFieldDto
 import pl.homebox.client.data.remote.dto.EntityCreateDto
 import pl.homebox.client.data.remote.dto.EntityDto
+import pl.homebox.client.data.remote.dto.EntityListDto
 import pl.homebox.client.data.remote.dto.EntityPatchDto
 import pl.homebox.client.data.remote.dto.EntitySummaryDto
 import pl.homebox.client.data.remote.dto.EntityUpdateDto
@@ -91,20 +88,7 @@ class EntityRepository @Inject constructor(
     private val api: HomeBoxApi,
     private val store: OfflineStore,
     private val network: NetworkStatus,
-    activeCollection: ActiveCollection,
-    @ApplicationScope scope: CoroutineScope,
 ) {
-    init {
-        // Aplikacja wróciła do kolekcji domyślnej (brak dostępu do wybranej) – kopia offline
-        // należy do tamtej kolekcji, więc pobieramy dane od nowa.
-        scope.launch {
-            activeCollection.accessLost.collect {
-                runCatching { store.clearAll() }
-                onCollectionChanged()
-            }
-        }
-    }
-
     private val _changes = MutableStateFlow(0L)
 
     /**
@@ -170,13 +154,10 @@ class EntityRepository @Inject constructor(
             coroutineScope {
                 val entity = async { api.entity(realId) }
                 val path = async { runCatching { api.entityPath(realId).map { it.toDomain() } }.getOrDefault(emptyList()) }
-                val childItems = async { api.entities(parentIds = listOf(realId), pageSize = CHILDREN_LIMIT).items }
-                val childLocations = async {
-                    runCatching { api.entities(parentIds = listOf(realId), isLocation = true, pageSize = CHILDREN_LIMIT).items }
-                        .getOrDefault(emptyList())
-                }
+                val childItems = async { fetchAll(null, listOf(realId), includeArchived = null) }
+                val childLocations = async { fetchAll(true, listOf(realId), includeArchived = null) }
                 val dto = entity.await()
-                store.saveDetail(dto)
+                if (!store.saveDetail(dto)) fromCache()?.let { return@coroutineScope it }
                 val children = (childLocations.await() + childItems.await())
                     .distinctBy { it.id }
                     .map { it.toDomain() }
@@ -231,19 +212,25 @@ class EntityRepository @Inject constructor(
 
     /**
      * Pobiera pełną listę encji (z zarchiwizowanymi i lokalizacjami), tagi i typy,
-     * i zapisuje je w kopii offline. 2–4 zapytania niezależnie od liczby przedmiotów.
+     * i zapisuje je w kopii offline. Duże kolekcje pobieramy stronami.
      */
-    private suspend fun downloadSnapshot() = snapshotMutex.withLock {
+    private suspend fun downloadSnapshot(manual: Boolean = false) = snapshotMutex.withLock {
         coroutineScope {
             val items = async { fetchAll(isLocation = null) }
             val locations = async { fetchAll(isLocation = true) }
-            val tags = async { runCatching { api.tags() }.getOrNull() }
-            val types = async { runCatching { api.entityTypes() }.getOrNull() }
+            val tags = async { if (manual) api.tags() else runCatching { api.tags() }.getOrNull() }
+            val types = async { if (manual) api.entityTypes() else runCatching { api.entityTypes() }.getOrNull() }
             val all = (locations.await() + items.await()).distinctBy { it.id }
             store.saveSnapshot(all, tags.await(), types.await())
         }
         lastSnapshotAt = System.currentTimeMillis()
-        _snapshotRefreshed.tryEmit(Unit)
+        if (!manual) _snapshotRefreshed.tryEmit(Unit)
+    }
+
+    /** Ręczne pobieranie musi zgłosić błąd zamiast zwrócić starą kopię jako nową. */
+    suspend fun downloadForOffline() {
+        downloadSnapshot(manual = true)
+        treeCache = null
     }
 
     /** Odświeża kopię offline w tle (np. po powrocie sieci), nie częściej niż co [minIntervalMs]. */
@@ -262,16 +249,18 @@ class EntityRepository @Inject constructor(
         notifyChanged()
     }
 
-    private suspend fun fetchAll(isLocation: Boolean?): List<EntitySummaryDto> {
-        val result = mutableListOf<EntitySummaryDto>()
-        var page = 1
-        while (true) {
-            val chunk = api.entities(page = page, pageSize = SNAPSHOT_PAGE, isLocation = isLocation, includeArchived = true)
-            result += chunk.items
-            if (chunk.items.isEmpty() || page * SNAPSHOT_PAGE >= chunk.total) break
-            page++
-        }
-        return result
+    private suspend fun fetchAll(
+        isLocation: Boolean?,
+        parents: List<String>? = null,
+        includeArchived: Boolean? = true,
+    ): List<EntitySummaryDto> = collectEntityPages { page ->
+        api.entities(
+            page = page,
+            pageSize = if (parents == null) SNAPSHOT_PAGE else CHILDREN_LIMIT,
+            parentIds = parents,
+            isLocation = isLocation,
+            includeArchived = includeArchived,
+        )
     }
 
     /**
@@ -320,7 +309,7 @@ class EntityRepository @Inject constructor(
         if (LocalIds.isLocal(realId)) return cached() ?: throw OfflineUnavailableException()
         return onlineOr(cached) {
             val dto = api.entity(realId)
-            store.saveDetail(dto)
+            if (!store.saveDetail(dto)) cached()?.let { return@onlineOr it }
             EditSource(dto.toDomain(), isPartial = false)
         }
     }
@@ -339,101 +328,96 @@ class EntityRepository @Inject constructor(
     enum class WriteResult { SAVED, QUEUED }
 
     /** Tworzy przedmiot/pudełko/lokalizację. Zwraca ID (tymczasowe „local-…”, gdy offline). */
-    suspend fun createEntity(form: EntityForm): Pair<String, WriteResult> {
+    suspend fun createEntity(form: EntityForm): Pair<String, WriteResult> = store.access.write {
         if (canWriteDirectly(listOf(form.parentId) + form.tagIds)) {
             try {
                 val id = remoteCreate(form)
                 notifyChanged()
-                return id to WriteResult.SAVED
+                return@write id to WriteResult.SAVED
             } catch (e: Exception) {
                 if (e is CancellationException || !e.isNotDelivered()) throw e
             }
         }
         val localId = LocalIds.new()
-        store.applyCreate(localId, form)
-        store.enqueue(OfflineOp.Create(localId, form), str(R.string.queue_create, form.name.trim()))
+        store.enqueue(OfflineOp.Create(localId, form), str(R.string.queue_create, form.name.trim())) {
+            store.applyCreate(localId, form)
+        }
         notifyChanged()
-        return localId to WriteResult.QUEUED
+        return@write localId to WriteResult.QUEUED
     }
 
     /**
      * Zapisuje zmiany. [base] to stan formularza po otwarciu – na serwer trafiają tylko
      * pola zmienione przez użytkownika, reszta zostaje taka, jaka jest teraz na serwerze.
      */
-    suspend fun updateEntity(id: String, base: EntityForm, form: EntityForm): WriteResult {
+    suspend fun updateEntity(id: String, base: EntityForm, form: EntityForm): WriteResult = store.access.write {
         val realId = store.resolveId(id)
         if (canWriteDirectly(listOf(realId, form.parentId) + form.tagIds)) {
             try {
                 remoteUpdate(realId, base, form)
                 notifyChanged()
-                return WriteResult.SAVED
+                return@write WriteResult.SAVED
             } catch (e: Exception) {
                 if (e is CancellationException || !e.isNotDelivered()) throw e
             }
         }
-        store.applyUpdate(realId, form)
         // Także dla obiektu dodanego offline: po jego utworzeniu na serwerze kolejka
         // podmieni tymczasowe ID i wyśle tę zmianę.
-        store.enqueue(OfflineOp.Update(realId, base, form), str(R.string.queue_update, form.name.trim()))
+        store.enqueue(OfflineOp.Update(realId, base, form), str(R.string.queue_update, form.name.trim())) {
+            store.applyUpdate(realId, form)
+        }
         notifyChanged()
-        return WriteResult.QUEUED
+        return@write WriteResult.QUEUED
     }
 
     /** Szybka zmiana ilości (PATCH – nie dotyka innych pól). */
-    suspend fun setQuantity(id: String, quantity: Double, name: String): WriteResult {
+    suspend fun setQuantity(id: String, quantity: Double, name: String): WriteResult = store.access.write {
         val realId = store.resolveId(id)
-        if (canWriteDirectly(listOf(realId))) {
-            try {
-                remoteSetQuantity(realId, quantity)
-                notifyChanged()
-                return WriteResult.SAVED
-            } catch (e: Exception) {
-                if (e is CancellationException || !e.isNotDelivered()) throw e
-            }
+        store.enqueue(OfflineOp.Quantity(realId, quantity), str(R.string.queue_quantity, name, quantity.formatPlain())) {
+            store.applyQuantity(realId, quantity)
         }
-        store.applyQuantity(realId, quantity)
-        store.enqueue(OfflineOp.Quantity(realId, quantity), str(R.string.queue_quantity, name, quantity.formatPlain()))
         notifyChanged()
-        return WriteResult.QUEUED
+        return@write WriteResult.QUEUED
     }
 
     /**
      * Usuwa encję. Serwer NIE usuwa zawartości pudełka – zostaje ona bez miejsca.
      * Dlatego domyślnie przenosimy zawartość poziom wyżej (do rodzica usuwanego pudełka).
      */
-    suspend fun deleteEntity(id: String, moveChildrenTo: String?, moveChildren: Boolean, name: String): WriteResult {
+    suspend fun deleteEntity(id: String, moveChildrenTo: String?, moveChildren: Boolean, name: String): WriteResult = store.access.write {
         val realId = store.resolveId(id)
         if (LocalIds.isLocal(realId)) {
             // Nie ma go jeszcze na serwerze – po prostu wycofujemy czekające zmiany.
             store.dropLocal(realId, if (moveChildren) moveChildrenTo else null)
             store.applyDelete(realId, moveChildrenTo, moveChildren)
             notifyChanged()
-            return WriteResult.SAVED
+            return@write WriteResult.SAVED
         }
         if (canWriteDirectly(listOf(realId, moveChildrenTo))) {
             try {
                 remoteDelete(realId, moveChildrenTo, moveChildren)
                 store.applyDelete(realId, moveChildrenTo, moveChildren)
                 notifyChanged()
-                return WriteResult.SAVED
+                return@write WriteResult.SAVED
             } catch (e: Exception) {
                 if (e is CancellationException || !e.isNotDelivered()) throw e
             }
         }
-        store.applyDelete(realId, moveChildrenTo, moveChildren)
-        store.enqueue(OfflineOp.Delete(realId, moveChildrenTo, moveChildren), str(R.string.queue_delete, name))
+        store.enqueue(OfflineOp.Delete(realId, moveChildrenTo, moveChildren), str(R.string.queue_delete, name)) {
+            store.applyDelete(realId, moveChildrenTo, moveChildren)
+        }
         notifyChanged()
-        return WriteResult.QUEUED
+        return@write WriteResult.QUEUED
     }
 
     /**
      * Przenosi kilka obiektów do pudełka/lokalizacji [targetId]. Z połączeniem – od razu
      * (PATCH parentId po kolei); gdy sieć zniknie w trakcie, reszta trafia do kolejki.
      */
-    suspend fun moveEntities(ids: List<String>, targetId: String, targetName: String): WriteResult {
+    suspend fun moveEntities(ids: List<String>, targetId: String, targetName: String): WriteResult = store.access.write {
         val target = store.resolveId(targetId)
         val toMove = ids.map { store.resolveId(it) }.distinct().filter { it != target }
-        if (toMove.isEmpty()) return WriteResult.SAVED
+        if (toMove.isEmpty()) return@write WriteResult.SAVED
         val queued = mutableListOf<String>()
         try {
             var direct = canWriteDirectly(toMove + target)
@@ -451,39 +435,37 @@ class EntityRepository @Inject constructor(
                 queued += id
             }
             if (queued.isNotEmpty()) {
-                queued.forEach { store.applyMove(it, target) }
                 store.enqueue(
                     OfflineOp.Move(queued, target),
                     str(R.string.queue_move, plural(R.plurals.objects_count, queued.size), targetName),
-                )
+                ) { queued.forEach { store.applyMove(it, target) } }
             }
         } finally {
             // Także po błędzie w połowie – część mogła już zostać przeniesiona.
             notifyChanged()
         }
-        return if (queued.isEmpty()) WriteResult.SAVED else WriteResult.QUEUED
+        return@write if (queued.isEmpty()) WriteResult.SAVED else WriteResult.QUEUED
     }
 
     /** Przenosi do archiwum (archived = true) albo przywraca z archiwum. */
-    suspend fun setArchived(id: String, archived: Boolean, name: String): WriteResult {
+    suspend fun setArchived(id: String, archived: Boolean, name: String): WriteResult = store.access.write {
         val realId = store.resolveId(id)
         if (canWriteDirectly(listOf(realId))) {
             try {
                 remoteSetArchived(realId, archived)
                 store.applyArchived(realId, archived, pending = false)
                 notifyChanged()
-                return WriteResult.SAVED
+                return@write WriteResult.SAVED
             } catch (e: Exception) {
                 if (e is CancellationException || !e.isNotDelivered()) throw e
             }
         }
-        store.applyArchived(realId, archived)
         store.enqueue(
             OfflineOp.Archive(realId, archived),
             str(if (archived) R.string.queue_archive else R.string.queue_restore, name),
-        )
+        ) { store.applyArchived(realId, archived) }
         notifyChanged()
-        return WriteResult.QUEUED
+        return@write WriteResult.QUEUED
     }
 
     // ------------------------------------------------------------------ zmiany hurtem
@@ -546,9 +528,9 @@ class EntityRepository @Inject constructor(
         remote: suspend (String) -> Unit,
         local: suspend (id: String, pending: Boolean) -> Unit,
         queue: (List<String>) -> Pair<OfflineOp, String>,
-    ): WriteResult {
+    ): WriteResult = store.access.write {
         val targets = ids.map { store.resolveId(it) }.distinct()
-        if (targets.isEmpty()) return WriteResult.SAVED
+        if (targets.isEmpty()) return@write WriteResult.SAVED
         val refs = extraRefs.map { store.resolveId(it) }
         val queued = mutableListOf<String>()
         try {
@@ -569,14 +551,13 @@ class EntityRepository @Inject constructor(
                 queued += id
             }
             if (queued.isNotEmpty()) {
-                queued.forEach { local(it, true) }
                 val (op, label) = queue(queued)
-                store.enqueue(op, label)
+                store.enqueue(op, label) { queued.forEach { local(it, true) } }
             }
         } finally {
             notifyChanged()
         }
-        return if (queued.isEmpty()) WriteResult.SAVED else WriteResult.QUEUED
+        return@write if (queued.isEmpty()) WriteResult.SAVED else WriteResult.QUEUED
     }
 
     /** Zarchiwizowane obiekty (z kopii w telefonu – odświeżanej razem z drzewem lokalizacji). */
@@ -597,25 +578,27 @@ class EntityRepository @Inject constructor(
     }
 
     /** Ile obiektów leży w środku (na wszystkich poziomach) – do ostrzeżenia przed usunięciem. */
-    suspend fun countContents(id: String): Int = store.descendants(store.resolveId(id)).size
-
-    /**
-     * Usuwa pudełko/lokalizację RAZEM Z ZAWARTOŚCIĄ (także pudełkami w środku i ich zawartością).
-     * Serwer tego nie umie – usuwamy po kolei od najgłębiej położonych, na końcu samo pudełko.
-     * Bez połączenia wszystko trafia do kolejki.
-     */
-    suspend fun deleteWithContents(id: String, name: String): WriteResult {
+    suspend fun deletionContents(id: String): List<Pair<String, String>> {
         val realId = store.resolveId(id)
-        val contents = if (network.isOnline && !LocalIds.isLocal(realId)) {
+        return if (network.isOnline && !LocalIds.isLocal(realId)) {
             try {
                 remoteDescendants(realId)
             } catch (e: Exception) {
                 if (e is CancellationException || !e.isConnectivityError()) throw e
                 store.descendants(realId)
             }
-        } else {
-            store.descendants(realId)
-        }
+        } else store.descendants(realId)
+    }
+
+    /**
+     * Usuwa pudełko/lokalizację RAZEM Z ZAWARTOŚCIĄ (także pudełkami w środku i ich zawartością).
+     * Serwer tego nie umie – usuwamy po kolei od najgłębiej położonych, na końcu samo pudełko.
+     * Bez połączenia wszystko trafia do kolejki.
+     */
+    suspend fun deleteWithContents(id: String, name: String, confirmed: Set<String>): WriteResult = store.access.write {
+        val realId = store.resolveId(id)
+        val contents = deletionContents(realId)
+        verifyContents(confirmed, contents)
         var queued = false
         for ((childId, childName) in contents) {
             try {
@@ -625,7 +608,7 @@ class EntityRepository @Inject constructor(
             }
         }
         if (deleteEntity(realId, null, false, name) == WriteResult.QUEUED) queued = true
-        return if (queued) WriteResult.QUEUED else WriteResult.SAVED
+        return@write if (queued) WriteResult.QUEUED else WriteResult.SAVED
     }
 
     /** Zawartość z serwera na wszystkich poziomach (z zarchiwizowanymi), najgłębsze najpierw. */
@@ -635,8 +618,7 @@ class EntityRepository @Inject constructor(
         var parents = listOf(id)
         while (parents.isNotEmpty()) {
             val found = parents.chunked(50).flatMap { chunk ->
-                api.entities(parentIds = chunk, pageSize = CHILDREN_LIMIT, includeArchived = true).items +
-                    api.entities(parentIds = chunk, pageSize = CHILDREN_LIMIT, isLocation = true, includeArchived = true).items
+                fetchAll(null, chunk) + fetchAll(true, chunk)
             }.filter { seen.add(it.id) }
             if (found.isEmpty()) break
             levels += found.map { it.id to it.name }
@@ -645,22 +627,23 @@ class EntityRepository @Inject constructor(
         return levels.asReversed().flatten()
     }
 
-    suspend fun createTag(name: String): Tag {
+    suspend fun createTag(name: String): Tag = store.access.write {
         if (canWriteDirectly(emptyList())) {
             try {
                 val tag = api.createTag(TagCreateDto(name = name.trim())).toDomain()
                 runCatching { store.saveTags(api.tags()) }
                 notifyChanged()
-                return tag
+                return@write tag
             } catch (e: Exception) {
                 if (e is CancellationException || !e.isNotDelivered()) throw e
             }
         }
         val localId = LocalIds.new()
-        val tag = store.addLocalTag(localId, name)
-        store.enqueue(OfflineOp.CreateTag(localId, name.trim()), str(R.string.queue_tag, name.trim()))
+        val tag = store.enqueue(OfflineOp.CreateTag(localId, name.trim()), str(R.string.queue_tag, name.trim())) {
+            store.addLocalTag(localId, name)
+        }
         notifyChanged()
-        return tag
+        return@write tag
     }
 
     // ------------------------------------------------------------------ operacje na serwerze (też dla kolejki)
@@ -711,9 +694,8 @@ class EntityRepository @Inject constructor(
 
     suspend fun remoteDelete(id: String, moveChildrenTo: String?, moveChildren: Boolean) {
         if (moveChildren) {
-            val children = api.entities(parentIds = listOf(id), pageSize = CHILDREN_LIMIT).items +
-                runCatching { api.entities(parentIds = listOf(id), isLocation = true, pageSize = CHILDREN_LIMIT).items }
-                    .getOrDefault(emptyList())
+            // Pobierz całą listę przed przenoszeniem — PATCH zmienia skład kolejnych stron.
+            val children = fetchAll(null, listOf(id)) + fetchAll(true, listOf(id))
             children.distinctBy { it.id }.forEach { child ->
                 api.patchEntity(child.id, EntityPatchDto(id = child.id, parentId = moveChildrenTo))
             }
@@ -833,8 +815,9 @@ class ItemsPagingSource(
                 itemsBefore = LoadResult.Page.COUNT_UNDEFINED,
                 itemsAfter = LoadResult.Page.COUNT_UNDEFINED,
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             if (e.isConnectivityError() && page == 1) offline(page) else LoadResult.Error(e)
         }
     }
@@ -852,3 +835,26 @@ class ItemsPagingSource(
         const val PAGE_SIZE = 40
     }
 }
+
+/** Serwer może ograniczyć rozmiar strony. Nie usuwaj rodzica po niepełnym odczycie dzieci. */
+internal suspend fun collectEntityPages(fetch: suspend (Int) -> EntityListDto): List<EntitySummaryDto> {
+    val items = mutableListOf<EntitySummaryDto>()
+    val seen = mutableSetOf<String>()
+    var page = 1
+    while (true) {
+        val batch = fetch(page++)
+        if (batch.items.any { !seen.add(it.id) } || (batch.items.isEmpty() && items.size < batch.total)) {
+            throw IncompleteEntityListException()
+        }
+        items += batch.items
+        if (items.size >= batch.total) return items
+    }
+}
+
+internal class IncompleteEntityListException : IllegalStateException()
+
+internal fun verifyContents(confirmed: Set<String>, current: List<Pair<String, String>>) {
+    if (current.map { it.first }.toSet() != confirmed) throw ContentsChangedException()
+}
+
+internal class ContentsChangedException : Exception()

@@ -35,7 +35,12 @@ sealed interface RestoreState {
     data class Uploading(val sent: Long, val total: Long) : RestoreState
     /** Serwer odtwarza dane z pliku. */
     data class Processing(val progress: Int) : RestoreState
-    data class Done(val collectionName: String) : RestoreState
+    data class Done(val collectionName: String, val active: Boolean) : RestoreState {
+        val message: String get() = str(
+            if (active) R.string.backup_restore_done else R.string.backup_restore_pending,
+            collectionName,
+        )
+    }
     data class Failed(val message: String) : RestoreState
 }
 
@@ -84,7 +89,7 @@ class BackupRestore @Inject constructor(
                 val info = collections.restoreBackup(collectionName, part) { progress ->
                     _state.value = RestoreState.Processing(progress)
                 }
-                _state.value = RestoreState.Done(info.name)
+                _state.value = RestoreState.Done(info.name, info.isActive)
             } catch (e: CancellationException) {
                 _state.value = null
                 throw e
@@ -100,6 +105,7 @@ class BackupRestore @Inject constructor(
     }
 
     private fun errorMessage(e: Exception): String = when {
+        e is RestoreUnconfirmedException -> str(R.string.restore_unconfirmed)
         e is BackupRestoreException && e.serverError.orEmpty().let { it.contains("zip", true) || it.contains("manifest", true) } ->
             str(R.string.backup_restore_error_not_backup)
         e is BackupRestoreException -> str(R.string.backup_restore_error_server, e.serverError.orEmpty())

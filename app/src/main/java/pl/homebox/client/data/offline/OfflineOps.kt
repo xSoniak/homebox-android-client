@@ -138,3 +138,10 @@ object LocalIds {
     fun new(): String = PREFIX + UUID.randomUUID()
     fun isLocal(id: String?): Boolean = id?.startsWith(PREFIX) == true
 }
+
+internal fun OfflineOp.supersedes(previous: OfflineOp?): Boolean =
+    this is OfflineOp.Quantity && previous is OfflineOp.Quantity && id == previous.id
+
+/** Po utracie odpowiedzi ponowny POST może utworzyć duplikat. */
+internal fun OfflineOp.needsConfirmation(): Boolean =
+    this is OfflineOp.Create || this is OfflineOp.CreateTag || this is OfflineOp.Photos
