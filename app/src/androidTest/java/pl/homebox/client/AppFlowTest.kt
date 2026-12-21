@@ -6,6 +6,7 @@ package pl.homebox.client
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -70,7 +71,8 @@ class AppFlowTest {
         val key = TestServer.newApiKey(account)
         waitFor(button(R.string.login_sign_in))
         field(R.string.server_primary).performTextReplacement(TestServer.url)
-        compose.onNode(hasClickAction() and hasText(str(R.string.login_method_api_key))).performClick()
+        // Na małym ekranie klawiatura zasłania przełącznik po wpisaniu adresu.
+        compose.onNode(button(R.string.login_method_api_key)).performScrollTo().assertIsDisplayed().performClick()
         // Pole klucza pojawia się dopiero po przełączeniu – na wolnym emulatorze (CI) z opóźnieniem.
         waitFor(hasSetTextAction() and hasText(str(R.string.login_api_key)))
         // Wklejony klucz bywa z przedrostkiem „Bearer ” – aplikacja sama go zdejmuje.
