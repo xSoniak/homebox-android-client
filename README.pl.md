@@ -61,6 +61,8 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 
 ## Instalacja na telefonie – krok po kroku
 
+**Podpisy APK.** GitHub i F-Droid używają różnych kluczy. Przed zmianą źródła zsynchronizuj kolejkę i sprawdź zmiany na serwerze. Odinstalowanie usuwa lokalne dane.
+
 > **Android 17 i nowsze:** przy pierwszym uruchomieniu system zapyta o **dostęp do sieci lokalnej** – zezwól.
 > Bez tego adres domowy (np. `http://192.168.1.10:3100`) „nie odpowiada” i działa tylko adres publiczny.
 > Zgodę można dać później: Ustawienia aplikacji → przycisk „Zezwól” przy adresach serwera albo ustawienia systemu.
@@ -151,6 +153,13 @@ działa normalnie.
 > Wersje release i debug mogą być zainstalowane obok siebie (debug ma dopisek `.debug`).
 
 ---
+
+### Kompilacja dla F-Droida
+
+Polecenie `./gradlew :app:assembleRelease -Phomebox.fdroid=true` tworzy uniwersalny APK bez podpisu.
+Ten tryb wymaga ZXing i pomija lokalne klucze. [Konfiguracja dla fdroiddata](docs/fdroid/pl.homebox.client.yml)
+usuwa opcjonalne zależności ML Kit z kopii źródeł przed skanowaniem.
+To projekt zgłoszenia. Aplikacja nie została jeszcze opublikowana w F-Droidzie.
 
 ## Pierwsze uruchomienie
 

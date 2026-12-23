@@ -98,6 +98,8 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
 
 ## Installation
 
+**Signing keys.** GitHub and F-Droid use different keys. Before switching, sync all pending changes and verify them on the server. Uninstalling clears local data.
+
 Download a signed APK from the [latest release](../../releases/latest) or build it yourself (below).
 Choose `arm64` for most phones, `uniwersalny` for all supported architectures or `x86_64` for an x86-64 emulator.
 Install over the existing app to keep your data. Check the offline queue before updating.
@@ -173,6 +175,13 @@ or for a single build: `./gradlew assembleRelease -Phomebox.scanner=mlkit`. The 
 ProGuard rules (`app/proguard-mlkit.pro`) are only included when it is selected.
 
 > Keep your key safe: an update can only be installed over an app signed with the same key.
+
+### F-Droid build
+
+For an unsigned universal APK, run `./gradlew :app:assembleRelease -Phomebox.fdroid=true`.
+This mode requires ZXing and skips local signing. The [packaging recipe](docs/fdroid/pl.homebox.client.yml)
+removes optional ML Kit dependencies from the F-Droid build tree before scanning.
+The recipe is a draft for fdroiddata. It does not imply availability in the store.
 
 ## First launch
 

@@ -1,0 +1,3 @@
+Porządkuj przedmioty, pudełka i lokalizacje, wyszukuj zagnieżdżone tagi i skanuj kody kreskowe. Pracuj offline i synchronizuj zmiany po odzyskaniu połączenia.
+
+Aplikacja wymaga serwera HomeBox w wersji 0.27 lub nowszej.

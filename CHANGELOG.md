@@ -2,6 +2,10 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.7
+- Prepare for F-Droid with an unsigned universal build using ZXing and English and Polish store descriptions. The app is not yet listed on F-Droid.
+- Omit Gradle dependency metadata from release APKs. GitHub builds keep the existing signing key and scanner. ML Kit remains optional for custom builds.
+
 ## 26.1.6
 - Browse tags as a tree in forms, filters, bulk editing and tag administration. Search results show the parent path.
 - In forms and filters, expand a branch with the arrow or tap a tag to select it independently. Selected tags stay visible when you collapse a branch.

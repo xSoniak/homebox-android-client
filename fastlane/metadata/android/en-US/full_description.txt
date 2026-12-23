@@ -1,0 +1,3 @@
+Organize items, boxes and locations, search nested tags and scan barcodes. Work offline and sync changes when your HomeBox server is reachable again.
+
+Requires a HomeBox server running version 0.27 or newer.

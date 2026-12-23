@@ -1,0 +1,1 @@
+Manage household inventory on your own HomeBox server

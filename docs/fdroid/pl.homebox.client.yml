@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+Categories:
+  - Inventory
+License: AGPL-3.0-or-later
+SourceCode: https://github.com/xSoniak/homebox-android-client
+IssueTracker: https://github.com/xSoniak/homebox-android-client/issues
+
+AutoName: HomeBox
+Summary: Manage household inventory on your own HomeBox server
+Description: |
+  Organize items, boxes and locations, search nested tags and scan barcodes.
+  Work offline and sync changes when your HomeBox server is reachable again.
+  Requires a HomeBox server running version 0.27 or newer.
+
+RepoType: git
+Repo: https://github.com/xSoniak/homebox-android-client.git
+
+Builds:
+  - versionName: 26.1.7
+    versionCode: 24
+    commit: v26.1.7
+    subdir: app
+    gradle:
+      - yes
+    rm:
+      - app/src/scannerMlkit
+      - app/proguard-mlkit.pro
+    prebuild:
+      - sed -i '/if (scannerEngine == "mlkit") {/,/^    }/d; /proguard-mlkit.pro/d'
+        build.gradle.kts
+      - sed -i '/mlkit/d' ../gradle/libs.versions.toml
+    gradleprops:
+      - homebox.fdroid=true
+      - homebox.scanner=zxing
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+[.][0-9]+[.][0-9]+$
+CurrentVersion: 26.1.7
+CurrentVersionCode: 24

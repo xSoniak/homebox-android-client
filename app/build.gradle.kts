@@ -6,7 +6,9 @@ import java.util.Properties
 // Silnik skanera kodów (gradle.properties: homebox.scanner, albo -Phomebox.scanner=… przy budowaniu):
 //  - zxing (domyślnie) – zxing-cpp (odczyt) + ZXing (generowanie), w pełni otwarte oprogramowanie (Apache-2.0),
 //  - mlkit             – Google ML Kit (zamknięta biblioteka Google; lepiej czyta trudne kody).
+val fdroidBuild = providers.gradleProperty("homebox.fdroid").map { it.toBooleanStrict() }.getOrElse(false)
 val scannerEngine = providers.gradleProperty("homebox.scanner").getOrElse("zxing")
+require(!fdroidBuild || scannerEngine == "zxing") { "F-Droid requires homebox.scanner=zxing" }
 require(scannerEngine == "zxing" || scannerEngine == "mlkit") {
     "homebox.scanner musi mieć wartość zxing albo mlkit (jest: $scannerEngine)"
 }
@@ -20,6 +22,7 @@ plugins {
 }
 
 android {
+    dependenciesInfo { includeInApk = false }
     namespace = "pl.homebox.client"
     // Kompilujemy z najnowszym API (37.2 wymagane przez Compose 1.13).
     compileSdk {
@@ -42,9 +45,9 @@ android {
         applicationId = "pl.homebox.client"
         minSdk = 26
         targetSdk = 37
-        versionCode = 23
+        versionCode = 24
         // Numeracja RR.x.y: rok wydania (2026 → 26), wersja główna, poprawki.
-        versionName = "26.1.6"
+        versionName = "26.1.7"
 
         // Testy ekranów (app/src/androidTest) z prawdziwym serwerem HomeBox – adres widziany z emulatora.
         // Inny serwer: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.homeboxUrl=http://…
@@ -59,11 +62,11 @@ android {
     // HOMEBOX_KEYSTORE_FILE / _PASSWORD / HOMEBOX_KEY_ALIAS / HOMEBOX_KEY_PASSWORD (np. w CI).
     // Bez nich release jest podpisany kluczem debug – wygodne do prywatnego użytku.
     val keystoreProps = Properties().apply {
-        rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        if (!fdroidBuild) rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
     }
     fun signingValue(prop: String, env: String): String? =
         keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() }
-    val releaseStoreFile = signingValue("storeFile", "HOMEBOX_KEYSTORE_FILE")
+    val releaseStoreFile = if (fdroidBuild) null else signingValue("storeFile", "HOMEBOX_KEYSTORE_FILE")
 
     signingConfigs {
         if (releaseStoreFile != null) {
@@ -90,7 +93,10 @@ android {
                 "proguard-rules.pro"
             )
             if (scannerEngine == "mlkit") proguardFiles("proguard-mlkit.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            if (!fdroidBuild) {
+                val key = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+                signingConfig = key
+            }
         }
     }
 
@@ -128,7 +134,7 @@ android {
     //  - app-universal-release.apk   – działa wszędzie (największy).
     splits {
         abi {
-            isEnable = true
+            isEnable = !fdroidBuild
             reset()
             // Osobne pliki tylko dla 64-bit ARM (telefony) i x86_64 (emulator).
             // Stare telefony 32-bitowe obsługuje plik uniwersalny (zawiera biblioteki wszystkich architektur).
