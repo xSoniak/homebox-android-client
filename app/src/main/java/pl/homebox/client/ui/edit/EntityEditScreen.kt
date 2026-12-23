@@ -5,6 +5,7 @@ package pl.homebox.client.ui.edit
 
 import pl.homebox.client.util.str
 import pl.homebox.client.R
+import pl.homebox.client.ui.components.TagPicker
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -388,22 +389,8 @@ private fun FormContent(
 
         // Tagi
         Text(str(R.string.common_tags), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.tags.forEach { tag ->
-                val selected = tag.id in form.tagIds
-                FilterChip(
-                    selected = selected,
-                    onClick = { onToggleTag(tag.id) },
-                    label = { Text(tag.name) },
-                    leadingIcon = {
-                        if (selected) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp))
-                        else Box(
-                            Modifier.size(10.dp).clip(CircleShape)
-                                .background(parseTagColor(tag.color) ?: MaterialTheme.colorScheme.outline)
-                        )
-                    },
-                )
-            }
+        TagPicker(state.tags, form.tagIds, onToggleTag)
+        Row {
             AssistChip(
                 onClick = onNewTag,
                 label = { Text(str(R.string.edit_new_tag)) },

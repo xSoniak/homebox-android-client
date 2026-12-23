@@ -3,6 +3,8 @@
 
 package pl.homebox.client.ui.bulk
 
+import pl.homebox.client.ui.components.TagBrowser
+import pl.homebox.client.ui.components.TagDot
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -226,31 +228,30 @@ private fun TagsDialog(
                 if (state.loading) {
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                 } else {
-                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                        items(state.tags, key = { it.id }) { tag ->
-                            val s = state.chosen[tag.id] ?: TagState.NONE
-                            val changed = s != (state.before[tag.id] ?: TagState.NONE)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth().clickable(enabled = !state.busy) { onCycle(tag.id) },
-                            ) {
-                                TriStateCheckbox(
-                                    state = when (s) {
-                                        TagState.ALL -> ToggleableState.On
-                                        TagState.NONE -> ToggleableState.Off
-                                        TagState.SOME -> ToggleableState.Indeterminate
-                                    },
-                                    onClick = null,
-                                    modifier = Modifier.padding(12.dp),
-                                )
-                                Text(
-                                    tag.name,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+                    TagBrowser(state.tags, Modifier.weight(1f, fill = false).heightIn(max = 320.dp)) { tag ->
+                        val s = state.chosen[tag.id] ?: TagState.NONE
+                        val changed = s != (state.before[tag.id] ?: TagState.NONE)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !state.busy) { onCycle(tag.id) },
+                        ) {
+                            TriStateCheckbox(
+                                state = when (s) {
+                                    TagState.ALL -> ToggleableState.On
+                                    TagState.NONE -> ToggleableState.Off
+                                    TagState.SOME -> ToggleableState.Indeterminate
+                                },
+                                onClick = null,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                            TagDot(tag)
+                            Text(
+                                tag.name,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (changed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f).padding(start = 6.dp),
+                            )
                         }
                     }
                     OutlinedTextField(

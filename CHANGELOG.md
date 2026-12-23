@@ -2,6 +2,11 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.6
+- Browse tags as a tree in forms, filters, bulk editing and tag administration. Search results show the parent path.
+- In forms and filters, expand a branch with the arrow or tap a tag to select it independently. Selected tags stay visible when you collapse a branch.
+- Long lists have a scroll indicator and reveal children when you expand a branch. Short flat lists keep their chips. Tag and location search fields share the same design in filters.
+
 ## 26.1.5
 - Lists and forms scroll beneath floating headers across inventory, settings, maintenance and administration.
   Keep actions on the right even with short titles. Improve scrolling on sign-in and registration screens.

@@ -883,4 +883,5 @@
     <string name="contents_changed">Contents changed. Review them and confirm again.</string>
     <string name="contents_unknown">Could not check the contents. Close this dialog and try again.</string>
     <string name="collection_busy">A save or collection switch is in progress. Try again shortly.</string>
+    <string name="tag_search">Search tags</string>
 </resources>

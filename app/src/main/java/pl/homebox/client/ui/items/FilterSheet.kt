@@ -3,6 +3,8 @@
 
 package pl.homebox.client.ui.items
 
+import pl.homebox.client.ui.components.PickerSearchField
+import pl.homebox.client.ui.components.TagPicker
 import androidx.compose.material3.SheetValue
 import pl.homebox.client.util.str
 import pl.homebox.client.R
@@ -26,19 +28,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -114,29 +112,7 @@ fun FilterSheet(
             // ---------- Tagi ----------
             if (options.tags.isNotEmpty()) {
                 item { SectionTitle(str(R.string.common_tags)) }
-                item {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp),
-                    ) {
-                        options.tags.forEach { tag ->
-                            val selected = tag.id in filter.tagIds
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onToggleTag(tag.id) },
-                                label = { Text(tag.name) },
-                                leadingIcon = {
-                                    if (selected) {
-                                        Icon(Icons.Outlined.Check, null, Modifier.size(18.dp))
-                                    } else {
-                                        val dot = parseTagColor(tag.color) ?: MaterialTheme.colorScheme.outline
-                                        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
+                item { TagPicker(options.tags, filter.tagIds, onToggleTag) }
                 if (filter.tagIds.size > 1) {
                     item {
                         Row(
@@ -162,20 +138,7 @@ fun FilterSheet(
             if (options.tree.isNotEmpty()) {
                 item { SectionTitle(str(R.string.common_location)) }
                 item {
-                    OutlinedTextField(
-                        value = locationQuery,
-                        onValueChange = { locationQuery = it },
-                        placeholder = { Text(str(R.string.locations_search)) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                        trailingIcon = {
-                            if (locationQuery.isNotEmpty()) {
-                                IconButton(onClick = { locationQuery = "" }) { Icon(Icons.Outlined.Close, str(R.string.common_clear)) }
-                            }
-                        },
-                        singleLine = true,
-                        shape = MaterialTheme.shapes.extraLarge,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    )
+                    PickerSearchField(locationQuery, str(R.string.locations_search)) { locationQuery = it }
                 }
                 if (locationQuery.isBlank()) {
                     item {

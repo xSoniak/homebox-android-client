@@ -176,6 +176,12 @@ Nie musisz wpisywać `http://`. Adres IP dostanie `http://`, a domena `https://`
 
 ## Jak korzystać
 
+### Wybieranie tagów
+
+W formularzach i filtrach strzałka rozwija gałąź, a dotknięcie nazwy zaznacza tylko ten tag.
+Wyszukiwarka pokazuje też tagi nadrzędne. Po zwinięciu gałęzi wybrane tagi nadal widać nad drzewem.
+Krótkie listy bez hierarchii (do 8 tagów) mają postać pastylek.
+
 ### Nawigacja
 
 - **Telefon w pionie:** na dole pływa półprzezroczysta kapsuła z zakładkami, a treść przewija się pod nią.

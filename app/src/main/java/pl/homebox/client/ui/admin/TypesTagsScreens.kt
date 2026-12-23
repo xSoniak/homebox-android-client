@@ -6,6 +6,8 @@ package pl.homebox.client.ui.admin
 import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.str
 import pl.homebox.client.R
+import pl.homebox.client.domain.model.Tag
+import pl.homebox.client.ui.components.TagBrowser
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -218,21 +220,7 @@ class TagsViewModel @Inject constructor(
     fun delete(id: String) = action(str(R.string.admin_tag_deleted)) { repo.deleteTag(id) }
 }
 
-/** Tag z głębokością w drzewie (tagi mogą mieć tag nadrzędny). */
-private data class TagRow(val tag: TagFullDto, val depth: Int)
-
-private fun List<TagFullDto>.asTree(): List<TagRow> {
-    val byParent = groupBy { it.parentId.realParent()?.takeIf { p -> any { t -> t.id == p } } }
-    val out = mutableListOf<TagRow>()
-    fun visit(parent: String?, depth: Int) {
-        byParent[parent].orEmpty().forEach { t ->
-            out += TagRow(t, depth)
-            if (depth < 10) visit(t.id, depth + 1)
-        }
-    }
-    visit(null, 0)
-    return out
-}
+private fun List<TagFullDto>.asTags() = map { Tag(it.id, it.name, it.color, it.parentId.realParent()) }
 
 @Composable
 fun TagsScreen(onBack: () -> Unit) {
@@ -255,21 +243,23 @@ fun TagsScreen(onBack: () -> Unit) {
 
         AdminContent(vm, top) {
             AdminCard(str(R.string.admin_tags_count, items.size), str(R.string.admin_tags_hint)) {
-                items.asTree().forEach { row ->
+                val byId = remember(items) { items.associateBy { it.id } }
+                TagBrowser(items.asTags(), Modifier.heightIn(max = 440.dp)) { tag ->
+                    val original = byId.getValue(tag.id)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = !busy) { editing = row.tag }
-                            .padding(start = (row.depth * 20).dp, top = 6.dp, bottom = 6.dp),
+                            .clickable(enabled = !busy) { editing = original }
+                            .padding(top = 6.dp, bottom = 6.dp),
                     ) {
                         Box(
                             Modifier.size(14.dp).clip(CircleShape)
-                                .background(parseTagColor(row.tag.color) ?: MaterialTheme.colorScheme.outlineVariant)
+                                .background(parseTagColor(original.color) ?: MaterialTheme.colorScheme.outlineVariant)
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(row.tag.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { deleting = row.tag }, enabled = !busy) { Icon(Icons.Outlined.Delete, str(R.string.common_delete)) }
+                        Text(original.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { deleting = original }, enabled = !busy) { Icon(Icons.Outlined.Delete, str(R.string.common_delete)) }
                     }
                 }
             }
@@ -328,7 +318,7 @@ private fun TagDialog(
     val forbidden = remember(initial, all) {
         if (initial == null) emptySet() else buildSet {
             fun visit(id: String) {
-                add(id)
+                if (!add(id)) return
                 all.filter { it.parentId.realParent() == id }.forEach { visit(it.id) }
             }
             visit(initial.id)
@@ -360,11 +350,9 @@ private fun TagDialog(
             onDismissRequest = { pickParent = false },
             title = { Text(str(R.string.admin_parent_tag)) },
             text = {
-                LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                    item {
+                Column {
                         AssistChip(onClick = { parent = null; pickParent = false }, label = { Text(str(R.string.admin_no_parent_tag)) })
-                    }
-                    items(all.filter { it.id !in forbidden }, key = { it.id }) { t ->
+                    TagBrowser(all.filter { it.id !in forbidden }.asTags(), Modifier.heightIn(max = 340.dp)) { t ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().clickable { parent = t.id; pickParent = false }.padding(vertical = 10.dp),

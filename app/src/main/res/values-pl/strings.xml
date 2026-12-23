@@ -948,4 +948,5 @@
     <string name="contents_changed">Zawartość się zmieniła. Sprawdź ją i potwierdź ponownie.</string>
     <string name="contents_unknown">Nie udało się sprawdzić zawartości. Zamknij okno i spróbuj ponownie.</string>
     <string name="collection_busy">Trwa zapis lub zmiana kolekcji. Spróbuj ponownie za chwilę.</string>
+    <string name="tag_search">Szukaj tagów</string>
 </resources>

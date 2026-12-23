@@ -34,6 +34,8 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
   accounts that use single sign-on and have no password.
 - **Items** – search, filters (location incl. nested boxes, tags with any/all matching), sorting, infinite scrolling.
 - **Locations** – tree of rooms and boxes with item counts, search ignoring diacritics.
+- **Tag hierarchy** – in forms and filters, tap the arrow to reveal child tags or tap the name to select just that tag.
+  Search shows the parent path. Selected tags remain visible above the tree when branches are collapsed.
 - **Details** – photos (zoom, set main photo, delete), description, quantity stepper, tags,
   custom fields, purchase and warranty, attachments (PDF opens in another app or saves to Downloads).
 - **Add, edit, delete** items, boxes and locations; **“Add here”** button inside a box or room;
