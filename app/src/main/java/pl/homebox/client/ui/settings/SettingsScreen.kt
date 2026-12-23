@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AdminPanelSettings
@@ -56,7 +55,9 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import dev.chrisbanes.haze.rememberHazeState
+import pl.homebox.client.ui.navigation.FloatingHeader
+import pl.homebox.client.ui.navigation.scrollUnderHeader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -104,12 +105,13 @@ fun SettingsScreen(
     val pendingCount by viewModel.pendingCount.collectAsStateWithLifecycle()
     var confirmLogout by remember { mutableStateOf(false) }
 
+    val headerHaze = rememberHazeState()
     Scaffold(
-        topBar = { TopAppBar(title = { Text(str(R.string.nav_settings)) }) },
+        topBar = { FloatingHeader(str(R.string.nav_settings), headerHaze) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()),
+            Modifier.fillMaxSize().imePadding().scrollUnderHeader(padding, rememberScrollState(), headerHaze),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(

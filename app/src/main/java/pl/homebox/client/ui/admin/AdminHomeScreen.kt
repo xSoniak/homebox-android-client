@@ -3,6 +3,8 @@
 
 package pl.homebox.client.ui.admin
 
+import pl.homebox.client.ui.navigation.glass
+import androidx.compose.foundation.layout.size
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.foundation.clickable
@@ -75,16 +77,16 @@ fun AdminHomeScreen(
         title = str(R.string.admin_title),
         onBack = onBack,
         lockVm = lockVm,
-        actions = {
-            IconButton(onClick = {
+        actions = { haze ->
+            IconButton(modifier = Modifier.size(48.dp).glass(haze), onClick = {
                 lockVm.lockNow()
                 onBack()
             }) { Icon(Icons.Outlined.Lock, str(R.string.admin_lock)) }
         },
-    ) {
+    ) { top ->
         val vm: AdminHomeViewModel = hiltViewModel()
         val overview by vm.overview.collectAsStateWithLifecycle()
-        AdminContent(vm) {
+        AdminContent(vm, top) {
             overview?.let { o ->
                 AdminCard(str(R.string.admin_server_card)) {
                     InfoLine(str(R.string.admin_user), "${o.user.name} (${o.user.email})")

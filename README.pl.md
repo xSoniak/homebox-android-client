@@ -65,7 +65,8 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 > Bez tego adres domowy (np. `http://192.168.1.10:3100`) „nie odpowiada” i działa tylko adres publiczny.
 > Zgodę można dać później: Ustawienia aplikacji → przycisk „Zezwól” przy adresach serwera albo ustawienia systemu.
 
-Najpierw trzeba zbudować plik **APK** (instalator aplikacji), potem przenieść go na telefon.
+Pobierz podpisany APK z [najnowszego wydania](../../releases/latest). Na większość telefonów wybierz **arm64**.
+Jeśli nie wiesz, który plik wybrać, pobierz **uniwersalny**. Możesz też zbudować aplikację samodzielnie.
 
 ### Krok 1. Zbuduj APK
 
@@ -137,7 +138,7 @@ osobnym dla każdego typu procesora.
 
 ### Aktualizacja
 
-Zbuduj nowy APK i zainstaluj go **na wierzch** starej wersji. Dane, logowanie i kopia offline zostają.
+Pobierz lub zbuduj nowy APK i zainstaluj go **na wierzch** starej wersji. Dane, logowanie i kopia offline zostają.
 
 Numeracja wersji: **RR.x.y** – rok wydania (`26` = 2026, od stycznia 2027 – `27`), wersja główna (nowe funkcje)
 i poprawki, np. `26.1.0`, `26.1.1`. Wcześniejsze wersje miały numery `0.x` (ostatnia `0.7.1`) – aktualizacja z nich
@@ -182,6 +183,11 @@ Nie musisz wpisywać `http://`. Adres IP dostanie `http://`, a domena `https://`
 - **Poziomo lub na tablecie:** ta sama kapsuła stoi pionowo przy lewej krawędzi.
 - **Przeciąganie pastylki:** zaznaczoną zakładkę można przesunąć palcem wzdłuż kapsuły – telefon lekko „tyka”
   przy każdej zakładce, a po puszczeniu otwiera się ta pod palcem. Zwykłe stuknięcie działa jak dawniej.
+
+- **Pływające nagłówki (edge-to-edge).** Listy i formularze przewijają się pod nagłówkiem. Strzałka powrotu
+  i tytuł zostają po lewej, a akcje takie jak edycja i menu ⋮ po prawej. W Przedmiotach filtr i sortowanie są obok wyszukiwarki.
+- **Lokalizacje i Archiwum.** Przeciągnij aktywną zakładkę lub stuknij nazwę. Obie nazwy pozostają widoczne.
+- **Etykiety do druku.** Panel otwiera się do połowy ekranu. Przesuń go w górę, aby rozwinąć ustawienia i przejść do podglądu PDF oraz drukowania.
 
 ### Dodawanie rzeczy do pudełka lub pokoju
 

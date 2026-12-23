@@ -2,6 +2,12 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.5
+- Lists and forms scroll beneath floating headers across inventory, settings, maintenance and administration.
+  Keep actions on the right even with short titles. Improve scrolling on sign-in and registration screens.
+- Place Filter and Sort beside item search. Support dragging between Locations and Archive while keeping both labels visible.
+- Open the print labels panel halfway without a full-screen flash while loading. Swipe up to expand it.
+
 ## 26.1.4
 - **Photo uploads:** prevent automatic HTTP replays of multipart uploads when a server response is lost.
   A queued photo with uncertain delivery stays on hold. Check the server before retrying failed changes.

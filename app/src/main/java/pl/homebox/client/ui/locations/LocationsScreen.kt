@@ -3,10 +3,21 @@
 
 package pl.homebox.client.ui.locations
 
+import pl.homebox.client.ui.navigation.HeaderRefreshBox
 import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,12 +48,30 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import pl.homebox.client.ui.navigation.glass
+import pl.homebox.client.ui.navigation.headerFade
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Tab
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import pl.homebox.client.domain.model.EntitySummary
@@ -62,7 +91,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -98,106 +126,205 @@ fun LocationsScreen(
     }
     val archiveTab = state.tab == LocationsTab.ARCHIVE
 
-    Scaffold(
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
-        floatingActionButton = {
-            if (!archiveTab) LabeledFab(
-                onClick = onAddLocation,
-                icon = Icons.Outlined.AddLocationAlt,
-                text = str(R.string.locations_new),
-                modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current),
-            )
-        },
-        topBar = {
-            Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))) {
-            // Wybór kolekcji (np. inny dom) – nad wyszukiwarką.
-            CollectionHeader(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
-            // Zakładki: drzewo lokalizacji / archiwum (przywracanie zarchiwizowanych).
-            SecondaryTabRow(selectedTabIndex = state.tab.ordinal, modifier = Modifier.padding(top = 4.dp)) {
-                Tab(
-                    selected = !archiveTab,
-                    onClick = { viewModel.selectTab(LocationsTab.TREE) },
-                    text = { Text(str(R.string.locations_tab_tree)) },
-                    icon = { Icon(Icons.Outlined.AccountTree, null, Modifier.size(20.dp)) },
-                )
-                Tab(
-                    selected = archiveTab,
-                    onClick = { viewModel.selectTab(LocationsTab.ARCHIVE) },
-                    text = {
-                        Text(
-                            if (state.archivedCount > 0) str(R.string.locations_tab_archive_count, state.archivedCount)
-                            else str(R.string.locations_tab_archive),
-                        )
-                    },
-                    icon = { Icon(Icons.Outlined.Archive, null, Modifier.size(20.dp)) },
-                )
+    val haze = rememberHazeState()
+    // Stała część nagłówka pozostaje poza obszarem przewijania.
+    Column(Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp)
+        ) {
+            val wide = maxWidth >= 560.dp
+            val tabs: @Composable () -> Unit = {
+                LocationTabs(state.tab, state.archivedCount, viewModel::selectTab)
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = if (archiveTab) 16.dp else 4.dp, top = 8.dp, bottom = 4.dp),
-            ) {
-                OutlinedTextField(
-                    value = queryText,
-                    onValueChange = viewModel::onQueryChange,
-                    placeholder = { Text(str(if (archiveTab) R.string.locations_search_archive else R.string.locations_search)) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    trailingIcon = {
-                        if (queryText.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.onQueryChange("") }) { Icon(Icons.Outlined.Close, str(R.string.common_clear)) }
-                        }
-                    },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier.weight(1f),
-                )
-                if (!archiveTab) IconButton(onClick = viewModel::toggleAll, enabled = state.hasTree && state.query.isBlank()) {
-                    Icon(
-                        if (state.allExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
-                        contentDescription = if (state.allExpanded) str(R.string.locations_collapse_all) else str(R.string.locations_expand_all),
-                    )
+            if (wide) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CollectionHeader(Modifier.weight(1f))
+                    Box(Modifier.weight(1.6f)) { tabs() }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CollectionHeader()
+                    tabs()
                 }
             }
-            }
-        },
-    ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = { viewModel.load(force = true, pullToRefresh = true) },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            when {
-                state.isLoading && !state.hasTree -> LoadingState()
-                archiveTab -> ArchiveList(
-                    items = state.archived,
-                    query = state.query,
-                    restoring = state.restoring,
-                    onOpen = onOpenEntity,
-                    onRestore = viewModel::restore,
+        }
+        Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
+            floatingActionButton = {
+                if (!archiveTab) LabeledFab(
+                    onClick = onAddLocation,
+                    icon = Icons.Outlined.AddLocationAlt,
+                    text = str(R.string.locations_new),
+                    modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current),
                 )
-                state.error != null && !state.hasTree -> ErrorState(state.error!!, onRetry = { viewModel.load() })
-                state.rows.isEmpty() && state.query.isNotBlank() ->
-                    MessageState(Icons.Outlined.SearchOff, str(R.string.common_nothing_found), message = str(R.string.locations_no_results, state.query))
-                state.rows.isEmpty() ->
-                    MessageState(Icons.Outlined.Place, str(R.string.locations_empty_title), message = str(R.string.locations_empty_body))
-                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp + LocalFloatingBarPadding.current),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
+            },
+            topBar = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .headerFade()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = queryText,
+                        onValueChange = viewModel::onQueryChange,
+                        placeholder = { Text(str(if (archiveTab) R.string.locations_search_archive else R.string.locations_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                        trailingIcon = {
+                            if (queryText.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.onQueryChange("") }) { Icon(Icons.Outlined.Close, str(R.string.common_clear)) }
+                            }
+                        },
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        modifier = Modifier.weight(1f).glass(haze),
+                    )
+                    if (!archiveTab) IconButton(
+                        onClick = viewModel::toggleAll,
+                        enabled = state.hasTree && state.query.isBlank(),
+                        modifier = Modifier.size(48.dp).glass(haze),
                     ) {
-                        items(state.rows, key = { it.node.id }) { row ->
-                            TreeRowItem(
-                                row = row,
-                                onClick = { onOpenEntity(row.node.id) },
-                                onToggle = { viewModel.toggle(row.node.id) },
-                                modifier = Modifier.animateItem(),
-                            )
+                        Icon(
+                            if (state.allExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
+                            contentDescription = if (state.allExpanded) str(R.string.locations_collapse_all) else str(R.string.locations_expand_all),
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            HeaderRefreshBox(
+                padding = padding,
+                hasContent = if (archiveTab) state.archived.isNotEmpty() else state.rows.isNotEmpty(),
+                refreshing = state.isRefreshing,
+                onRefresh = { viewModel.load(force = true, pullToRefresh = true) },
+            ) { top ->
+                when {
+                    state.isLoading && !state.hasTree -> LoadingState()
+                    archiveTab -> ArchiveList(
+                        top = top,
+                        haze = haze,
+                        items = state.archived,
+                        query = state.query,
+                        restoring = state.restoring,
+                        onOpen = onOpenEntity,
+                        onRestore = viewModel::restore,
+                    )
+                    state.error != null && !state.hasTree -> ErrorState(state.error!!, onRetry = { viewModel.load() })
+                    state.rows.isEmpty() && state.query.isNotBlank() ->
+                        MessageState(Icons.Outlined.SearchOff, str(R.string.common_nothing_found), message = str(R.string.locations_no_results, state.query))
+                    state.rows.isEmpty() ->
+                        MessageState(Icons.Outlined.Place, str(R.string.locations_empty_title), message = str(R.string.locations_empty_body))
+                    else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 4.dp, bottom = 88.dp + LocalFloatingBarPadding.current),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.widthIn(max = 840.dp).fillMaxSize().hazeSource(haze),
+                        ) {
+                            items(state.rows, key = { it.node.id }) { row ->
+                                TreeRowItem(
+                                    row = row,
+                                    onClick = { onOpenEntity(row.node.id) },
+                                    onToggle = { viewModel.toggle(row.node.id) },
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationTabs(selected: LocationsTab, count: Int, onSelect: (LocationsTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val select by rememberUpdatedState(onSelect)
+    var drag by remember(selected) { mutableStateOf<Float?>(null) }
+    val resting = if (selected == LocationsTab.ARCHIVE) 1f else 0f
+    val position = animateFloatAsState(
+        targetValue = drag ?: resting,
+        animationSpec = if (drag == null) spring() else snap(),
+        label = "locationTab",
+    )
+    fun target(value: Float) = if (value >= 0.5f) LocationsTab.ARCHIVE else LocationsTab.TREE
+    val highlighted = drag?.let(::target) ?: selected
+    // Przesuwa się tylko tło. Tekst i pola dotykowe zachowują stałe rozmiary.
+    val gesture = Modifier.pointerInput(selected, rtl) {
+        fun progress(x: Float): Float {
+            val fraction = x / size.width.coerceAtLeast(1)
+            return ((if (rtl) 1f - fraction else fraction) * 2f - 0.5f).coerceIn(0f, 1f)
+        }
+        detectHorizontalDragGestures(
+            onDragStart = {
+                drag = progress(it.x)
+                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            },
+            onHorizontalDrag = { change, _ ->
+                change.consume()
+                val next = progress(change.position.x)
+                if (target(next) != target(drag ?: resting)) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+                drag = next
+            },
+            onDragEnd = {
+                val destination = target(drag ?: resting)
+                drag = null
+                if (destination != selected) {
+                    select(destination)
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+            },
+            onDragCancel = { drag = null },
+        )
+    }
+    Box(
+        Modifier.fillMaxWidth().background(colors.surfaceContainer, CircleShape)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.55f), CircleShape).padding(4.dp)
+    ) {
+        Box(Modifier.matchParentSize()) {
+            Box(
+                Modifier.fillMaxWidth(0.5f).fillMaxHeight()
+                    .graphicsLayer { translationX = size.width * position.value * (if (rtl) -1f else 1f) }
+                    .background(colors.secondaryContainer, CircleShape)
+            )
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup().then(gesture)) {
+            LocationsTab.entries.forEach { tab ->
+                val tree = tab == LocationsTab.TREE
+                val active = tab == selected
+                val color = if (tab == highlighted) colors.onSecondaryContainer else colors.onSurfaceVariant
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(if (tree) Icons.Outlined.AccountTree else Icons.Outlined.Archive, null, Modifier.size(20.dp), tint = color)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        when {
+                            tree -> str(R.string.locations_tab_tree)
+                            count > 0 -> str(R.string.locations_tab_archive_count, count)
+                            else -> str(R.string.locations_tab_archive)
+                        },
+                        color = color,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -282,6 +409,8 @@ private fun CountBadge(count: Int) {
 /** Zarchiwizowane przedmioty, pudełka i lokalizacje z przyciskiem „Przywróć”. */
 @Composable
 private fun ArchiveList(
+    top: Dp,
+    haze: HazeState,
     items: List<EntitySummary>,
     query: String,
     restoring: Set<String>,
@@ -298,9 +427,9 @@ private fun ArchiveList(
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp + LocalFloatingBarPadding.current),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = 24.dp + LocalFloatingBarPadding.current),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
+            modifier = Modifier.widthIn(max = 840.dp).fillMaxSize().hazeSource(haze),
         ) {
             item(key = "hint") {
                 Text(

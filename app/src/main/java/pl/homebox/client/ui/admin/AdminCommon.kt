@@ -3,6 +3,14 @@
 
 package pl.homebox.client.ui.admin
 
+import pl.homebox.client.ui.navigation.FloatingHeader
+import pl.homebox.client.ui.navigation.glass
+import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.ui.platform.LocalLayoutDirection
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import androidx.annotation.StringRes
@@ -59,7 +67,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,21 +155,27 @@ fun AdminScaffold(
     title: String,
     onBack: () -> Unit,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
-    actions: @Composable () -> Unit = {},
+    actions: @Composable (dev.chrisbanes.haze.HazeState) -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     lockVm: AdminLockViewModel = hiltViewModel(),
-    content: @Composable () -> Unit,
+    content: @Composable (Dp) -> Unit,
 ) {
+    val headerHaze = rememberHazeState()
     val unlocked by lockVm.unlocked.collectAsStateWithLifecycle()
     // Każde wejście na ekran przedłuża odblokowanie (albo blokuje po czasie bezczynności).
     LaunchedEffect(Unit) { lockVm.touch() }
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, str(R.string.common_back)) } },
-                actions = { if (unlocked) actions() },
+            FloatingHeader(
+                title = title,
+                haze = headerHaze,
+                leading = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp).glass(headerHaze)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, str(R.string.common_back))
+                    }
+                },
+                trailing = { if (unlocked) actions(headerHaze) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
@@ -170,20 +183,27 @@ fun AdminScaffold(
             if (unlocked) Box(Modifier.padding(bottom = LocalFloatingBarPadding.current)) { floatingActionButton() }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            if (unlocked) content() else UnlockPanel(lockVm)
+        val direction = LocalLayoutDirection.current
+        val top = padding.calculateTopPadding()
+        Box(
+            Modifier.fillMaxSize().padding(
+                start = padding.calculateStartPadding(direction),
+                end = padding.calculateEndPadding(direction),
+            ).hazeSource(headerHaze)
+        ) {
+            if (unlocked) content(top) else UnlockPanel(lockVm, top)
         }
     }
 }
 
 @Composable
-private fun UnlockPanel(vm: AdminLockViewModel) {
+private fun UnlockPanel(vm: AdminLockViewModel, top: Dp) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val password = rememberTextFieldState()
     var visible by remember { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(top = top, bottom = LocalFloatingBarPadding.current).padding(24.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -310,17 +330,18 @@ fun MessageEffect(vm: AdminViewModel, snackbar: SnackbarHostState) {
 
 /** Treść ekranu: przewijana kolumna z kartami, z obsługą wczytywania i błędu. */
 @Composable
-fun AdminContent(vm: AdminViewModel, content: @Composable ColumnScope.() -> Unit) {
+fun AdminContent(vm: AdminViewModel, top: Dp, content: @Composable ColumnScope.() -> Unit) {
     val loading by vm.loading.collectAsStateWithLifecycle()
     val error by vm.loadError.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
     Column(Modifier.fillMaxSize()) {
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = top))
+        val inset = if (busy) 0.dp else top
         when {
-            loading && error == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            loading && error == null -> Box(Modifier.fillMaxSize().padding(top = inset), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> Column(
-                Modifier.fillMaxSize().padding(24.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = inset).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -336,7 +357,7 @@ fun AdminContent(vm: AdminViewModel, content: @Composable ColumnScope.() -> Unit
                     Modifier
                         .widthIn(max = 680.dp)
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalFloatingBarPadding.current),
+                        .padding(start = 16.dp, end = 16.dp, top = inset + 8.dp, bottom = 96.dp + LocalFloatingBarPadding.current),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     content = content,
                 )

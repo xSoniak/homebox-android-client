@@ -122,7 +122,7 @@ class CollectionViewModel @Inject constructor(
 @Composable
 fun CollectionScreen(onBack: () -> Unit) {
     val snackbar = rememberAdminSnackbar()
-    AdminScaffold(title = AdminSection.COLLECTION.title, onBack = onBack, snackbar = snackbar) {
+    AdminScaffold(title = AdminSection.COLLECTION.title, onBack = onBack, snackbar = snackbar) { top ->
         val vm: CollectionViewModel = hiltViewModel()
         MessageEffect(vm, snackbar)
         val data by vm.data.collectAsStateWithLifecycle()
@@ -133,7 +133,7 @@ fun CollectionScreen(onBack: () -> Unit) {
         var deleteInvite by remember { mutableStateOf<InvitationDto?>(null) }
         var newInvite by rememberSaveable { mutableStateOf(false) }
 
-        AdminContent(vm) {
+        AdminContent(vm, top) {
             data?.let { d ->
                 GroupSettingsCard(d.group, currencies, busy, vm::saveGroup)
 

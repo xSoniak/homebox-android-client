@@ -118,7 +118,7 @@ private fun glassStyle(): HazeStyle {
 }
 
 @Composable
-private fun Modifier.glass(hazeState: HazeState): Modifier {
+internal fun Modifier.glass(hazeState: HazeState): Modifier {
     val outline = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val style = glassStyle()
     return this

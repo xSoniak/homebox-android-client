@@ -3,6 +3,11 @@
 
 package pl.homebox.client.ui.components
 
+import pl.homebox.client.ui.navigation.FloatingHeader
+import pl.homebox.client.ui.navigation.glass
+import dev.chrisbanes.haze.HazeState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
@@ -18,10 +23,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,20 +48,21 @@ fun SelectionTopBar(
     onMove: () -> Unit,
     onLabels: () -> Unit,
     onBulk: (BulkAction) -> Unit,
-    modifier: Modifier = Modifier,
+    haze: HazeState,
 ) {
     var menu by remember { mutableStateOf(false) }
-    TopAppBar(
-        title = { Text(plural(R.plurals.selection_count, count)) },
-        navigationIcon = {
-            IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, str(R.string.selection_cancel)) }
+    FloatingHeader(
+        title = plural(R.plurals.selection_count, count),
+        haze = haze,
+        leading = {
+            IconButton(modifier = Modifier.size(48.dp).glass(haze), onClick = onClose) { Icon(Icons.Outlined.Close, str(R.string.selection_cancel)) }
         },
-        actions = {
+        trailing = {
             if (onSelectAll != null) {
-                IconButton(onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, str(R.string.selection_all)) }
+                IconButton(modifier = Modifier.size(48.dp).glass(haze), onClick = onSelectAll) { Icon(Icons.Outlined.SelectAll, str(R.string.selection_all)) }
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, str(R.string.common_more)) }
+                IconButton(modifier = Modifier.size(48.dp).glass(haze), onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, str(R.string.common_more)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(str(R.string.move_action)) },
@@ -109,12 +112,5 @@ fun SelectionTopBar(
                 }
             }
         },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            titleContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            navigationIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            actionIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
-        modifier = modifier,
     )
 }

@@ -186,7 +186,7 @@ private val Actions = listOf(
 @Composable
 fun ToolsScreen(onBack: () -> Unit) {
     val snackbar = rememberAdminSnackbar()
-    AdminScaffold(title = AdminSection.TOOLS.title, onBack = onBack, snackbar = snackbar) {
+    AdminScaffold(title = AdminSection.TOOLS.title, onBack = onBack, snackbar = snackbar) { top ->
         val vm: ToolsViewModel = hiltViewModel()
         MessageEffect(vm, snackbar)
         val exports by vm.exports.collectAsStateWithLifecycle()
@@ -206,7 +206,7 @@ fun ToolsScreen(onBack: () -> Unit) {
         val background by vm.backgroundTransfers.collectAsStateWithLifecycle()
         val withAccess = rememberDownloadsAccess(askNotifications = background)
 
-        AdminContent(vm) {
+        AdminContent(vm, top) {
             AdminCard(str(R.string.admin_export_title), str(R.string.admin_export_sub)) {
                 OutlinedButton(
                     onClick = { withAccess { vm.download("api/v1/entities/export", "homebox-items-$today.csv", "text/csv") } },

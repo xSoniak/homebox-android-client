@@ -96,7 +96,7 @@ fun TypesScreen(onBack: () -> Unit) {
         floatingActionButton = {
             LabeledFab(onClick = { creating = true }, icon = Icons.Outlined.Add, text = str(R.string.admin_new_type))
         },
-    ) {
+    ) { top ->
         val vm: TypesViewModel = hiltViewModel()
         MessageEffect(vm, snackbar)
         val items by vm.items.collectAsStateWithLifecycle()
@@ -104,7 +104,7 @@ fun TypesScreen(onBack: () -> Unit) {
         var editing by remember { mutableStateOf<EntityTypeFullDto?>(null) }
         var deleting by remember { mutableStateOf<EntityTypeFullDto?>(null) }
 
-        AdminContent(vm) {
+        AdminContent(vm, top) {
             AdminCard(
                 str(R.string.admin_types),
                 str(R.string.admin_types_intro),
@@ -245,7 +245,7 @@ fun TagsScreen(onBack: () -> Unit) {
         floatingActionButton = {
             LabeledFab(onClick = { creating = true }, icon = Icons.Outlined.Add, text = str(R.string.edit_new_tag))
         },
-    ) {
+    ) { top ->
         val vm: TagsViewModel = hiltViewModel()
         MessageEffect(vm, snackbar)
         val items by vm.items.collectAsStateWithLifecycle()
@@ -253,7 +253,7 @@ fun TagsScreen(onBack: () -> Unit) {
         var editing by remember { mutableStateOf<TagFullDto?>(null) }
         var deleting by remember { mutableStateOf<TagFullDto?>(null) }
 
-        AdminContent(vm) {
+        AdminContent(vm, top) {
             AdminCard(str(R.string.admin_tags_count, items.size), str(R.string.admin_tags_hint)) {
                 items.asTree().forEach { row ->
                     Row(

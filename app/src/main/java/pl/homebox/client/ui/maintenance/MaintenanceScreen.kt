@@ -3,6 +3,11 @@
 
 package pl.homebox.client.ui.maintenance
 
+import pl.homebox.client.ui.navigation.FloatingHeader
+import pl.homebox.client.ui.navigation.glass
+import dev.chrisbanes.haze.rememberHazeState
+import pl.homebox.client.ui.navigation.HeaderRefreshBox
+import dev.chrisbanes.haze.hazeSource
 import pl.homebox.client.ui.components.LabeledFab
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,8 +55,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,24 +109,18 @@ fun MaintenanceScreen(
         }
     }
 
+    val headerHaze = rememberHazeState()
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(str(R.string.maintenance_title))
-                        Text(
-                            if (global) str(R.string.maintenance_scheduled_all) else viewModel.entityName.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            FloatingHeader(
+                title = str(R.string.maintenance_title),
+                subtitle = if (global) str(R.string.maintenance_scheduled_all) else viewModel.entityName.orEmpty(),
+                haze = headerHaze,
+                leading = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp).glass(headerHaze)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, str(R.string.common_back))
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, str(R.string.common_back)) }
                 },
             )
         },
@@ -139,11 +136,12 @@ fun MaintenanceScreen(
             }
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
+        HeaderRefreshBox(
+            padding = padding,
+            hasContent = !state.loading && state.entries.isNotEmpty(),
+            refreshing = state.refreshing,
             onRefresh = { viewModel.load(pull = true) },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
+        ) { top ->
             when {
                 state.loading -> LoadingState()
                 state.error != null && state.entries.isEmpty() -> ErrorState(state.error!!, onRetry = { viewModel.load() })
@@ -153,9 +151,9 @@ fun MaintenanceScreen(
                     message = str(if (global) R.string.maintenance_none_scheduled_body else R.string.maintenance_empty_body),
                 )
                 else -> LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp + LocalFloatingBarPadding.current),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + 8.dp, bottom = 96.dp + LocalFloatingBarPadding.current),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().hazeSource(headerHaze),
                 ) {
                     val (open, done) = state.entries.partition { it.completed == null }
                     if (open.isNotEmpty()) {

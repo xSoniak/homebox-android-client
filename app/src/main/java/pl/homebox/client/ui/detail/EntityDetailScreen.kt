@@ -3,6 +3,13 @@
 
 package pl.homebox.client.ui.detail
 
+import pl.homebox.client.ui.navigation.FloatingHeader
+import pl.homebox.client.ui.navigation.glass
+import dev.chrisbanes.haze.rememberHazeState
+import pl.homebox.client.ui.navigation.HeaderRefreshBox
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.HazeState
+import androidx.compose.ui.unit.Dp
 import androidx.core.net.toUri
 import pl.homebox.client.ui.components.rememberDownloadsAccess
 import pl.homebox.client.ui.components.openSavedFile
@@ -112,9 +119,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -122,7 +126,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -157,7 +160,7 @@ fun EntityDetailScreen(
     var bulk by remember { mutableStateOf<Pair<List<String>, BulkAction>?>(null) }
     val selecting = state.selecting || state.selected.isNotEmpty()
     BackHandler(enabled = selecting) { viewModel.clearSelection() }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val headerHaze = rememberHazeState()
     var viewerPage by rememberSaveable { mutableStateOf<Int?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -199,11 +202,11 @@ fun EntityDetailScreen(
     val entity = state.data?.entity
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         topBar = {
             if (selecting) {
                 SelectionTopBar(
+                    haze = headerHaze,
                     count = state.selected.size,
                     onClose = viewModel::clearSelection,
                     onSelectAll = viewModel::selectAllChildren,
@@ -216,22 +219,17 @@ fun EntityDetailScreen(
                     onBulk = { bulk = state.selected.toList() to it },
                 )
             } else Column {
-            TopAppBar(
-                title = {
-                    Text(
-                        state.data?.entity?.name ?: "",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            FloatingHeader(
+                title = entity?.name.orEmpty(),
+                haze = headerHaze,
+                leading = {
+                    IconButton(modifier = Modifier.size(48.dp).glass(headerHaze), onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, str(R.string.common_back)) }
                 },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, str(R.string.common_back)) }
-                },
-                actions = {
+                trailing = {
                     if (entity != null) {
-                        IconButton(onClick = { onEdit(entity.id) }) { Icon(Icons.Outlined.Edit, str(R.string.common_edit)) }
+                        IconButton(modifier = Modifier.size(48.dp).glass(headerHaze), onClick = { onEdit(entity.id) }) { Icon(Icons.Outlined.Edit, str(R.string.common_edit)) }
                         Box {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, str(R.string.common_more)) }
+                            IconButton(modifier = Modifier.size(48.dp).glass(headerHaze), onClick = { menuOpen = true }) { Icon(Icons.Outlined.MoreVert, str(R.string.common_more)) }
                             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 DropdownMenuItem(
                                     text = { Text(str(R.string.detail_add_inside)) },
@@ -289,7 +287,6 @@ fun EntityDetailScreen(
                         }
                     }
                 },
-                scrollBehavior = scrollBehavior,
             )
             // Tryb przenoszenia: przycisk u góry (nie da się go kliknąć przypadkiem przy przewijaniu).
             val data = state.data
@@ -325,14 +322,17 @@ fun EntityDetailScreen(
             }
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
+        HeaderRefreshBox(
+            padding = padding,
+            hasContent = state.data != null,
+            refreshing = state.isRefreshing,
             onRefresh = { viewModel.load(pullToRefresh = true) },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
+        ) { top ->
             val data = state.data
             when {
                 data != null -> DetailContent(
+                    top = top,
+                    haze = headerHaze,
                     data = data,
                     onOpenEntity = onOpenEntity,
                     onShowItemsIn = onShowItemsIn,
@@ -440,6 +440,8 @@ fun EntityDetailScreen(
 
 @Composable
 private fun DetailContent(
+    top: Dp,
+    haze: HazeState,
     data: EntityWithPath,
     onOpenEntity: (String) -> Unit,
     onShowItemsIn: (String, String) -> Unit,
@@ -468,13 +470,13 @@ private fun DetailContent(
         onDelete = onDeleteDocument,
         uploading = uploadingDocument,
     )
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().hazeSource(haze)) {
         val wide = maxWidth >= 700.dp
         if (wide) {
             // Poziomo / tablet: zdjęcia po lewej, dane po prawej.
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().padding(vertical = 8.dp),
+                    Modifier.weight(1f).fillMaxHeight().padding(top = top + 8.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     upload?.let { (done, total) -> UploadProgressCard(done, total) }
@@ -485,7 +487,7 @@ private fun DetailContent(
                     }
                 }
                 Column(
-                    Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = top + 8.dp, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     InfoSections(data, onOpenEntity, onShowItemsIn, onQuantityDelta, docs, maintenance, onOpenMaintenance, currency, selection)
@@ -493,7 +495,7 @@ private fun DetailContent(
             }
         } else {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = top + 8.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (entity.photos.isNotEmpty()) {

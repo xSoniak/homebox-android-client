@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -252,7 +253,8 @@ fun CollectionHeader(modifier: Modifier = Modifier, vm: CollectionsViewModel = h
                 vm.loadList()
             },
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.84f),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ) {
             Row(
@@ -263,6 +265,7 @@ fun CollectionHeader(modifier: Modifier = Modifier, vm: CollectionsViewModel = h
                 Spacer(Modifier.width(8.dp))
                 Text(
                     current?.name ?: stringResource(R.string.collections_title),
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

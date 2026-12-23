@@ -49,7 +49,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -83,7 +82,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import pl.homebox.client.ui.navigation.glass
+import dev.chrisbanes.haze.rememberHazeState
+import pl.homebox.client.ui.navigation.FloatingHeader
+import pl.homebox.client.ui.navigation.scrollUnderHeader
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -166,16 +168,26 @@ fun EntityEditScreen(
         else -> str(R.string.edit_title_new_item)
     }
 
+    val headerHaze = rememberHazeState()
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = { IconButton(onClick = tryClose) { Icon(Icons.Outlined.Close, str(R.string.common_close)) } },
-                actions = {
+            FloatingHeader(
+                title = title,
+                haze = headerHaze,
+                leading = {
+                    IconButton(onClick = tryClose, modifier = Modifier.size(48.dp).glass(headerHaze)) {
+                        Icon(Icons.Outlined.Close, str(R.string.common_close))
+                    }
+                },
+                trailing = {
                     if (state.isSaving) {
                         CircularProgressIndicator(Modifier.padding(end = 16.dp).size(24.dp), strokeWidth = 2.dp)
                     } else if (!viewModel.isNew) {
-                        TextButton(onClick = { viewModel.save() }, enabled = !state.isLoading && state.loadError == null) {
+                        TextButton(
+                            onClick = { viewModel.save() },
+                            enabled = !state.isLoading && state.loadError == null,
+                            modifier = Modifier.glass(headerHaze),
+                        ) {
                             Icon(Icons.Outlined.Check, null, Modifier.size(20.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(str(R.string.common_save))
@@ -205,9 +217,9 @@ fun EntityEditScreen(
                 LaunchedEffect(state.resetCounter) { if (state.resetCounter > 0) scroll.animateScrollTo(0) }
                 Box(
                     // Przy dodawaniu klawiaturę „omija” już dolny pasek z przyciskami.
-                    Modifier.fillMaxSize().padding(padding)
+                    Modifier.fillMaxSize()
                         .then(if (viewModel.isNew) Modifier else Modifier.imePadding())
-                        .verticalScroll(scroll),
+                        .scrollUnderHeader(padding, scroll, headerHaze),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                 FormContent(

@@ -105,7 +105,7 @@ class AccountViewModel @Inject constructor(
 @Composable
 fun AccountScreen(onBack: () -> Unit) {
     val snackbar = rememberAdminSnackbar()
-    AdminScaffold(title = AdminSection.ACCOUNT.title, onBack = onBack, snackbar = snackbar) {
+    AdminScaffold(title = AdminSection.ACCOUNT.title, onBack = onBack, snackbar = snackbar) { top ->
         val vm: AccountViewModel = hiltViewModel()
         MessageEffect(vm, snackbar)
         val user by vm.user.collectAsStateWithLifecycle()
@@ -118,7 +118,7 @@ fun AccountScreen(onBack: () -> Unit) {
         var confirmLogoutAll by rememberSaveable { mutableStateOf(false) }
         var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
-        AdminContent(vm) {
+        AdminContent(vm, top) {
             user?.let { u ->
                 ProfileCard(u, busy, onSave = vm::saveProfile)
                 if (u.oidcIssuer.isNullOrBlank()) PasswordCard(busy, passwordChanged, onChange = vm::changePassword)

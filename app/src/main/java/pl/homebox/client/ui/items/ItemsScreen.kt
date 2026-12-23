@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.items
 
+import pl.homebox.client.ui.navigation.HeaderRefreshBox
 import pl.homebox.client.ui.components.LabeledFab
 import pl.homebox.client.util.str
 import pl.homebox.client.R
@@ -74,7 +75,14 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import pl.homebox.client.ui.navigation.headerFade
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import pl.homebox.client.ui.navigation.glass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
@@ -192,6 +200,7 @@ fun ItemsScreen(
         }
     }
 
+    val headerHaze = rememberHazeState()
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.padding(bottom = LocalFloatingBarPadding.current)) },
@@ -207,6 +216,7 @@ fun ItemsScreen(
         topBar = {
             if (selected.isNotEmpty()) {
                 SelectionTopBar(
+                    haze = headerHaze,
                     count = selected.size,
                     onClose = viewModel::clearSelection,
                     onSelectAll = { viewModel.selectAll(items.itemSnapshotList.items.map { it.id }) },
@@ -218,8 +228,9 @@ fun ItemsScreen(
                     onLabels = { labelIds = selected.toList() },
                     onBulk = { bulk = selected.toList() to it },
                 )
-            } else Column {
+            } else Column(Modifier.headerFade()) {
                 SearchHeader(
+                    haze = headerHaze,
                     text = searchText,
                     onTextChange = viewModel::onSearchTextChange,
                     sort = sort,
@@ -246,11 +257,12 @@ fun ItemsScreen(
         },
     ) { padding ->
         val refreshState = items.loadState.refresh
-        PullToRefreshBox(
-            isRefreshing = refreshState is LoadState.Loading && items.itemCount > 0,
+        HeaderRefreshBox(
+            padding = padding,
+            hasContent = items.itemCount > 0,
+            refreshing = refreshState is LoadState.Loading && items.itemCount > 0,
             onRefresh = { items.refresh() },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
+        ) { top ->
             when {
                 refreshState is LoadState.Loading && items.itemCount == 0 -> LoadingState()
                 refreshState is LoadState.Error && items.itemCount == 0 ->
@@ -270,6 +282,8 @@ fun ItemsScreen(
                         MessageState(Icons.Outlined.Inventory2, str(R.string.items_empty_title), message = str(R.string.items_empty_body))
                     }
                 else -> ItemsGrid(
+                    top = top,
+                    haze = headerHaze,
                     items = items,
                     onOpenEntity = onOpenEntity,
                     gridState = gridState,
@@ -371,6 +385,7 @@ private fun ActiveFilterChips(
 
 @Composable
 private fun SearchHeader(
+    haze: HazeState,
     text: String,
     onTextChange: (String) -> Unit,
     sort: SortOrder,
@@ -385,13 +400,14 @@ private fun SearchHeader(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
-            .padding(start = 16.dp, end = 0.dp, top = 8.dp, bottom = 4.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedTextField(
             value = text,
             onValueChange = onTextChange,
-            placeholder = { Text(str(R.string.items_search)) },
+            placeholder = { Text(str(R.string.items_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Outlined.Search, null) },
             trailingIcon = {
                 if (text.isNotEmpty()) {
@@ -399,18 +415,21 @@ private fun SearchHeader(
                 }
             },
             singleLine = true,
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = Color.Transparent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            modifier = Modifier.weight(1f).focusRequester(focusRequester),
+            modifier = Modifier.weight(1f).glass(haze).focusRequester(focusRequester),
         )
-        IconButton(onClick = onOpenFilters) {
+        IconButton(onClick = onOpenFilters, modifier = Modifier.size(48.dp).glass(haze)) {
             BadgedBox(badge = { if (activeFilters > 0) Badge { Text(activeFilters.toString()) } }) {
                 Icon(Icons.Outlined.FilterList, str(R.string.items_filters))
             }
         }
         Box {
-            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, str(R.string.items_sort)) }
+            IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(48.dp).glass(haze)) {
+                Icon(Icons.AutoMirrored.Outlined.Sort, str(R.string.items_sort))
+            }
             DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                 SortOrder.entries.forEach { order ->
                     DropdownMenuItem(
@@ -429,6 +448,8 @@ private fun SearchHeader(
 
 @Composable
 private fun ItemsGrid(
+    top: Dp,
+    haze: HazeState,
     items: LazyPagingItems<EntitySummary>,
     onOpenEntity: (String) -> Unit,
     gridState: LazyGridState,
@@ -449,10 +470,10 @@ private fun ItemsGrid(
         columns = GridCells.Adaptive(minSize = 340.dp),
         state = gridState,
         // Dodatkowe 72 dp, żeby ostatni przedmiot nie chował się pod przyciskiem „Dodaj”.
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp + LocalFloatingBarPadding.current),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = top + 4.dp, bottom = 88.dp + LocalFloatingBarPadding.current),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().hazeSource(haze),
     ) {
         if (header != null) item(key = "overview", span = { GridItemSpan(maxLineSpan) }) { header() }
         items(count = items.itemCount, key = items.itemKey { it.id }) { index ->

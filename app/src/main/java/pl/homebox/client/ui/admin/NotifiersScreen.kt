@@ -120,14 +120,14 @@ fun NotifiersScreen(onBack: () -> Unit) {
                 text = str(R.string.common_add),
             )
         },
-    ) {
+    ) { top ->
         val vm: NotifiersViewModel = hiltViewModel()
         MessageEffect(vm, snackbar)
         val items by vm.items.collectAsStateWithLifecycle()
         val busy by vm.busy.collectAsStateWithLifecycle()
         var deleting by remember { mutableStateOf<NotifierDto?>(null) }
 
-        AdminContent(vm) {
+        AdminContent(vm, top) {
             AdminCard(
                 str(R.string.admin_notifiers),
                 str(R.string.admin_notifiers_intro),

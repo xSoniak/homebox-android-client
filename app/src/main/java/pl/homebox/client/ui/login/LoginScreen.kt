@@ -3,6 +3,14 @@
 
 package pl.homebox.client.ui.login
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import pl.homebox.client.ui.navigation.headerFade
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 
@@ -29,7 +37,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -118,9 +125,10 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
         Box(
             Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -369,6 +377,8 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
                 }
             }
         }
+        // Osłona zegara podczas przewijania formularza, bez przechwytywania dotyku.
+        Spacer(Modifier.fillMaxWidth().headerFade().windowInsetsTopHeight(WindowInsets.statusBars))
     }
 }
 

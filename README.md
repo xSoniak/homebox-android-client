@@ -83,6 +83,10 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
 - **Languages:** English and Polish – *System* (default) / *Polski* / *English* in Settings.
 - **Floating “glass” navigation bar** (drag the tab pill with a finger to switch tabs), light/dark theme, Material You colours, phones and tablets,
   portrait and landscape.
+- **Edge-to-edge screens.** Lists and forms scroll beneath floating headers. Back and the title stay on the left,
+  while actions such as Edit and More stay on the right. In Items, Filter and Sort sit beside the search field.
+- **Locations and Archive.** Drag the active tab or tap either label to switch views. Both labels stay visible.
+- **Printing labels.** The panel opens halfway up the screen. Swipe up to expand it and reach the PDF preview and print controls.
 
 ## Requirements
 
