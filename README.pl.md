@@ -9,15 +9,14 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 
 ## Zrzuty ekranu
 
-<p>
-  <img src="docs/screenshots/pl/01-login.png" width="200" alt="Ekran logowania">
+<p align="center">
   <img src="docs/screenshots/pl/02-items.png" width="200" alt="Lista przedmiotów z kartami konserwacji i wartości">
   <img src="docs/screenshots/pl/03-locations.png" width="200" alt="Drzewo lokalizacji">
-  <img src="docs/screenshots/pl/04-box.png" width="200" alt="Zawartość pudełka">
+  <img src="docs/screenshots/pl/09-tags.png" width="200" alt="Filtry z hierarchią tagów i wyszukiwaniem lokalizacji">
 </p>
-<p>
+<p align="center">
+  <img src="docs/screenshots/pl/04-box.png" width="200" alt="Zawartość pudełka">
   <img src="docs/screenshots/pl/05-item.png" width="200" alt="Szczegóły przedmiotu">
-  <img src="docs/screenshots/pl/06-item-details.png" width="200" alt="Zakup, gwarancja i konserwacja">
   <img src="docs/screenshots/pl/08-label-preview.png" width="200" alt="Podgląd arkusza etykiet QR">
 </p>
 

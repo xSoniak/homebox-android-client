@@ -10,15 +10,14 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 
 ## Screenshots
 
-<p>
-  <img src="docs/screenshots/en/01-login.png" width="200" alt="Sign-in screen">
+<p align="center">
   <img src="docs/screenshots/en/02-items.png" width="200" alt="Item list with maintenance and value cards">
   <img src="docs/screenshots/en/03-locations.png" width="200" alt="Location tree">
-  <img src="docs/screenshots/en/04-box.png" width="200" alt="Box contents">
+  <img src="docs/screenshots/en/09-tags.png" width="200" alt="Filters with nested tags and location search">
 </p>
-<p>
+<p align="center">
+  <img src="docs/screenshots/en/04-box.png" width="200" alt="Box contents">
   <img src="docs/screenshots/en/05-item.png" width="200" alt="Item details">
-  <img src="docs/screenshots/en/06-item-details.png" width="200" alt="Purchase, warranty and maintenance">
   <img src="docs/screenshots/en/08-label-preview.png" width="200" alt="QR label sheet preview">
 </p>
 
