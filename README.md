@@ -11,14 +11,15 @@ it talks to the HomeBox REST API (`/api/v1/...`) and works offline.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/en/02-items.png" width="200" alt="Item list with maintenance and value cards">
-  <img src="docs/screenshots/en/03-locations.png" width="200" alt="Location tree">
-  <img src="docs/screenshots/en/09-tags.png" width="200" alt="Filters with nested tags and location search">
+  <img src="docs/screenshots/en/01-login-light.png" width="23%" alt="Sign-in screen">
+  <img src="docs/screenshots/en/02-items-light.png" width="23%" alt="Item list with maintenance and value cards">
+  <img src="docs/screenshots/en/03-locations-light.png" width="23%" alt="Location tree">
+  <img src="docs/screenshots/en/09-tags-light.png" width="23%" alt="Filters with nested tags and location search">
 </p>
 <p align="center">
-  <img src="docs/screenshots/en/04-box.png" width="200" alt="Box contents">
-  <img src="docs/screenshots/en/05-item.png" width="200" alt="Item details">
-  <img src="docs/screenshots/en/08-label-preview.png" width="200" alt="QR label sheet preview">
+  <img src="docs/screenshots/en/04-box-dark.png" width="23%" alt="Box contents">
+  <img src="docs/screenshots/en/05-item-dark.png" width="23%" alt="Item details">
+  <img src="docs/screenshots/en/08-label-preview-dark.png" width="23%" alt="QR label sheet preview">
 </p>
 
 <sub>Demo data. Item pictures: [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Apache-2.0).

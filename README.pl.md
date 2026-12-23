@@ -10,14 +10,15 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 ## Zrzuty ekranu
 
 <p align="center">
-  <img src="docs/screenshots/pl/02-items.png" width="200" alt="Lista przedmiotów z kartami konserwacji i wartości">
-  <img src="docs/screenshots/pl/03-locations.png" width="200" alt="Drzewo lokalizacji">
-  <img src="docs/screenshots/pl/09-tags.png" width="200" alt="Filtry z hierarchią tagów i wyszukiwaniem lokalizacji">
+  <img src="docs/screenshots/pl/01-login-light.png" width="23%" alt="Ekran logowania">
+  <img src="docs/screenshots/pl/02-items-light.png" width="23%" alt="Lista przedmiotów z kartami konserwacji i wartości">
+  <img src="docs/screenshots/pl/03-locations-light.png" width="23%" alt="Drzewo lokalizacji">
+  <img src="docs/screenshots/pl/09-tags-light.png" width="23%" alt="Filtry z hierarchią tagów i wyszukiwaniem lokalizacji">
 </p>
 <p align="center">
-  <img src="docs/screenshots/pl/04-box.png" width="200" alt="Zawartość pudełka">
-  <img src="docs/screenshots/pl/05-item.png" width="200" alt="Szczegóły przedmiotu">
-  <img src="docs/screenshots/pl/08-label-preview.png" width="200" alt="Podgląd arkusza etykiet QR">
+  <img src="docs/screenshots/pl/04-box-dark.png" width="23%" alt="Zawartość pudełka">
+  <img src="docs/screenshots/pl/05-item-dark.png" width="23%" alt="Szczegóły przedmiotu">
+  <img src="docs/screenshots/pl/08-label-preview-dark.png" width="23%" alt="Podgląd arkusza etykiet QR">
 </p>
 
 <sub>Dane przykładowe. Obrazki przedmiotów: [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Apache-2.0).</sub>
