@@ -1,0 +1,1 @@
+Fixed a bug that hid “Move here” when you opened an empty box or another item while moving one or more items.

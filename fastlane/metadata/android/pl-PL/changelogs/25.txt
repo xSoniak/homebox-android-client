@@ -1,0 +1,1 @@
+Przycisk „Przenieś tutaj” pozostaje widoczny po otwarciu pustego pudełka lub innego przedmiotu podczas przenoszenia jednej lub wielu rzeczy.

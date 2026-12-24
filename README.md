@@ -55,7 +55,7 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
 - **Select several items** (long press) – move them all to another box or room in one go, add or remove **tags**
   (tri-state: tags only some of them have stay untouched), set the **quantity**, **archive** them or print their labels.
   Bulk changes also work offline. Moving works like a file manager: pick *Move*, browse to the target in the
-  Locations tab and tap **Move here** at the top.
+  Locations tab and tap **Move here** at the top. You can also choose an empty box or another item as the destination.
 - **Maintenance log** – services, inspections and replacements per item (done or planned, cost, notes), shown in
   the item details. Marking a planned entry as done can schedule the next one (in 1/3/6/12 months). Overdue and
   upcoming maintenance shows as a card above the item list; a separate screen lists everything planned in the

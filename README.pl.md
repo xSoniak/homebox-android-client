@@ -305,7 +305,7 @@ Kolekcja to osobny „dom” w HomeBox: własne lokalizacje, przedmioty, tagi i 
   W szczegółach pudełka jest też przycisk ☑ obok „Zawartość”. Dotknięcie kolejnych kart dodaje je do zaznaczenia,
   ikona „zaznacz wszystko” u góry zaznacza całą listę, ✕ lub „Wstecz” kończy zaznaczanie.
 - **Przenoszenie:** ⋮ → **Przenieś**. Aplikacja przechodzi do zakładki Lokalizacje, a u góry ekranu pojawia się pasek
-  „Przenoszenie: N obiektów” (z przyciskiem *Anuluj*). Wejdź do docelowego pomieszczenia lub pudełka i dotknij
+  „Przenoszenie: N obiektów” (z przyciskiem *Anuluj*). Otwórz lokalizację, pudełko (także puste) lub inny przedmiot i dotknij
   **„Przenieś tutaj”** – przycisk jest celowo u góry ekranu, żeby nie trafić go przypadkiem przy przewijaniu.
   Pudełka nie da się przenieść do niego samego ani do pudełka, które leży w nim.
 - Pojedynczy obiekt przeniesiesz tak samo: ⋮ → **Przenieś** w jego szczegółach.

@@ -2,6 +2,9 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.8
+- Fix a missing **Move here** button when moving one or more items into an empty box or another item. The existing checks still prevent moving an item into itself or one of its descendants.
+
 ## 26.1.7
 - Prepare for F-Droid with an unsigned universal build using ZXing and English and Polish store descriptions. The app is not yet listed on F-Droid.
 - Omit Gradle dependency metadata from release APKs. GitHub builds keep the existing signing key and scanner. ML Kit remains optional for custom builds.
