@@ -1,0 +1,1 @@
+Experimental Add from photo is off by default. Enable it in Settings → Laboratory to review up to 20 crops, choose a shared destination and save items online or offline.

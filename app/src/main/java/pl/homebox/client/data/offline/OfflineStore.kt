@@ -3,6 +3,8 @@
 
 package pl.homebox.client.data.offline
 
+import androidx.core.content.edit
+
 import android.content.Context
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -431,6 +433,19 @@ class OfflineStore @Inject constructor(
         return result
     }
 
+    // Only successful execution confirms a batch entry. Discarding an op never does.
+    suspend fun confirmReceipt(op: OfflineOp) {
+        val key = when (op) {
+            is OfflineOp.Create -> op.receipt
+            is OfflineOp.Photos -> op.receipt
+            else -> null
+        } ?: return
+        withContext(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("lab_queue", Context.MODE_PRIVATE)
+            if (prefs.contains(key)) prefs.edit(commit = true) { putBoolean(key, true) }
+        }
+    }
+
     suspend fun removeOp(id: Long) {
         ops.get(id)?.let { row -> decode(row)?.let(::deleteFilesOf) }
         ops.delete(id)
@@ -544,8 +559,12 @@ class OfflineStore @Inject constructor(
     suspend fun clearPendingFlags() = entities.clearPendingFlags()
 
     /** Wylogowanie: usuń kopię, kolejkę i zdjęcia czekające na wysłanie. */
-    suspend fun clearAll() = withContext(Dispatchers.IO) {
+    suspend fun clearAll(clearLab: Boolean = true) = withContext(Dispatchers.IO) {
         BackgroundSync.cancel(context) // nie ma już czego wysyłać
+        if (clearLab) {
+            context.getSharedPreferences("lab_queue", Context.MODE_PRIVATE).edit { clear() }
+            File(context.filesDir, "lab").deleteRecursively()
+        }
         db.clearAllTables()
         photosDir().deleteRecursively()
     }

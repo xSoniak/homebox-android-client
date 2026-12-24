@@ -25,7 +25,7 @@ sealed interface OfflineOp {
 
     @Serializable
     @SerialName("create")
-    data class Create(val localId: String, val form: EntityForm) : OfflineOp {
+    data class Create(val localId: String, val form: EntityForm, val receipt: String? = null) : OfflineOp {
         override fun referencedIds() = setOfNotNull(form.parentId) + form.tagIds
         override fun remap(from: String, to: String?) = copy(form = form.remapIds(from, to))
     }
@@ -60,7 +60,7 @@ sealed interface OfflineOp {
 
     @Serializable
     @SerialName("photos")
-    data class Photos(val id: String, val photos: List<PendingPhoto>, val firstIsPrimary: Boolean) : OfflineOp {
+    data class Photos(val id: String, val photos: List<PendingPhoto>, val firstIsPrimary: Boolean, val receipt: String? = null) : OfflineOp {
         override fun referencedIds() = setOf(id)
         override fun remap(from: String, to: String?) = if (id == from && to != null) copy(id = to) else this
     }

@@ -13,6 +13,9 @@ import kotlinx.serialization.Serializable
 data object ItemsRoute
 
 @Serializable
+data class LabRoute(val parentId: String? = null)
+
+@Serializable
 data object LocationsRoute
 
 @Serializable
@@ -34,6 +37,7 @@ data class EntityEditRoute(
     val id: String? = null,
     val parentId: String? = null,
     val location: Boolean = false,
+    val candidate: String? = null,
 )
 
 /** Administracja serwera HomeBox (po ponownym podaniu hasła). */

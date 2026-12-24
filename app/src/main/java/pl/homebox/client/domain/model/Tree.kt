@@ -110,3 +110,21 @@ fun List<TreeNode>.pathTo(id: String): List<TreeNode>? {
     }
     return null
 }
+
+/** In batch mode even an empty item can be the destination for its first child. */
+fun List<TreeNode>.destinationRows(query: String): List<TreeRow> {
+    val term = query.normalizedForSearch()
+    val result = mutableListOf<TreeRow>()
+    fun visit(nodes: List<TreeNode>, path: List<String>) {
+        for (node in nodes) {
+            if (term.isEmpty()) {
+                result += TreeRow(node, path.size, node.children.isNotEmpty(), true)
+            } else if (term in node.name.normalizedForSearch()) {
+                result += TreeRow(node, 0, false, false, path.joinToString(" › ").ifEmpty { null })
+            }
+            if (node.children.isNotEmpty()) visit(node.children, path + node.name)
+        }
+    }
+    visit(this, emptyList())
+    return result
+}

@@ -178,6 +178,7 @@ class SyncManager @Inject constructor(
                 if (!uncertain && row.failed && !store.setError(opId, null)) continue
                 try {
                     execute(opId, op)
+                    store.confirmReceipt(op)
                     store.removeOp(opId)
                     processed++
                 } catch (e: Exception) {

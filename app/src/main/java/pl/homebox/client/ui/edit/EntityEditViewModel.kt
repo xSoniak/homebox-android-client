@@ -6,12 +6,14 @@ package pl.homebox.client.ui.edit
 import pl.homebox.client.util.str
 import pl.homebox.client.R
 import android.net.Uri
+import pl.homebox.client.ui.lab.*
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +54,7 @@ data class EditUiState(
     val forbiddenParents: Set<String> = emptySet(),
     val showErrors: Boolean = false,
     /** Zdjęcia wybrane w formularzu – wysyłane po zapisaniu przedmiotu. */
+    val hint: String? = null,
     val pendingPhotos: List<Uri> = emptyList(),
     /** Postęp wysyłania zdjęć po zapisie: (wysłane, wszystkie). */
     val upload: Pair<Int, Int>? = null,
@@ -70,7 +73,7 @@ data class EditUiState(
 
     val nameError: String?
         get() = when {
-            form.name.isBlank() -> str(R.string.edit_err_name)
+            form.name.isBlank() && hint == null -> str(R.string.edit_err_name)
             form.name.length > 255 -> str(R.string.edit_err_name_long)
             else -> null
         }
@@ -97,10 +100,12 @@ sealed interface EditEvent {
 class EntityEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: EntityRepository,
+    private val lab: LabStore,
     private val attachments: AttachmentRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<EntityEditRoute>()
+    val fromLab = route.candidate != null
     val isNew: Boolean = route.id == null
     val createsLocation: Boolean = route.location
 
@@ -120,19 +125,29 @@ class EntityEditViewModel @Inject constructor(
         _state.update { it.copy(isLoading = true, loadError = null) }
         viewModelScope.launch {
             try {
-                val typesD = async { repository.getEntityTypes() }
-                val tagsD = async { repository.getTags() }
-                val treeD = async { runCatching { repository.getTree() }.getOrDefault(emptyList()) }
-                val sourceD = route.id?.let { id -> async { repository.getEntityForEdit(id) } }
-                val types = typesD.await()
-                val tree = treeD.await()
-                val source = sourceD?.await()
-
+                // Keep failures of parallel reads inside the form's error handler.
+                val (types, tags, tree) = coroutineScope {
+                    val typesD = async { repository.getEntityTypes() }
+                    val tagsD = async { repository.getTagsForForm() }
+                    val treeD = async {
+                        try {
+                            repository.getTree()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    }
+                    Triple(typesD.await(), tagsD.await(), treeD.await())
+                }
+                val source = route.id?.let { repository.getEntityForEdit(it) }
+                val candidate = route.candidate?.let { lab.entry(it) }
                 val form = source?.entity?.toForm { nextFieldKey++ } ?: EntityForm(
                     typeId = if (route.location) types.firstOrNull { it.isLocation }?.id
                     else types.firstOrNull { !it.isLocation }?.id,
                     parentId = route.parentId,
-                    quantity = "1",
+                    name = candidate?.title.orEmpty(),
+                    quantity = candidate?.count?.toString() ?: "1",
                 )
                 // Nie można włożyć pudełka do niego samego ani do pudełka, które jest w środku.
                 val forbidden = route.id?.let { id -> tree.findNode(id)?.allIds() ?: setOf(id) }.orEmpty()
@@ -141,8 +156,10 @@ class EntityEditViewModel @Inject constructor(
                         isLoading = false,
                         form = form,
                         initialForm = form,
+                        hint = candidate?.suggestion(),
+                        pendingPhotos = listOfNotNull(candidate?.let(lab::uri)),
                         types = types,
-                        tags = tagsD.await(),
+                        tags = tags,
                         tree = tree,
                         forbiddenParents = forbidden,
                         hasPrimaryPhoto = source?.entity?.photos?.any { p -> p.primary } == true,
@@ -206,8 +223,14 @@ class EntityEditViewModel @Inject constructor(
         _state.update { it.copy(isSaving = true, saveError = null) }
         viewModelScope.launch {
             try {
+                route.candidate?.let {
+                    lab.entry(it)
+                    lab.mark(it, Progress.VERIFY)
+                }
+                val createReceipt = route.candidate?.let { "create:$it" }
+                val photoReceipt = route.candidate?.let { "photos:$it" }
                 val (id, result) = if (route.id == null) {
-                    repository.createEntity(s.form)
+                    repository.createEntity(s.form.copy(name = s.form.name.ifBlank { s.hint.orEmpty() }), createReceipt)
                 } else {
                     route.id to repository.updateEntity(route.id, s.initialForm, s.form)
                 }
@@ -218,6 +241,7 @@ class EntityEditViewModel @Inject constructor(
                     val upload = attachments.uploadPhotos(
                         entityId = id,
                         uris = s.pendingPhotos,
+                        receipt = photoReceipt,
                         hasPrimaryPhoto = s.hasPrimaryPhoto,
                         onProgress = { done, total -> _state.update { it.copy(upload = done to total) } },
                     )
@@ -225,7 +249,17 @@ class EntityEditViewModel @Inject constructor(
                     queuedPhotos = upload.queued
                 }
                 val offline = result == WriteResult.QUEUED || queuedPhotos > 0
-                if (addNext && route.id == null) {
+                route.candidate?.let {
+                    lab.mark(it, when {
+                        failed > 0 -> Progress.PHOTO_ERROR
+                        offline -> Progress.QUEUED
+                        else -> Progress.SAVED
+                    }, listOfNotNull(
+                        createReceipt.takeIf { result == WriteResult.QUEUED },
+                        photoReceipt.takeIf { queuedPhotos > 0 }
+                    ))
+                }
+                if (addNext && route.id == null && !fromLab) {
                     val next = EntityForm(
                         typeId = s.form.typeId,
                         parentId = s.form.parentId,
@@ -253,7 +287,8 @@ class EntityEditViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                _state.update { it.copy(isSaving = false, upload = null, saveError = e.toUserMessage()) }
+                if (fromLab) _state.update { it.copy(isSaving = false, upload = null, loadError = str(R.string.lab_verify)) }
+                else _state.update { it.copy(isSaving = false, upload = null, saveError = e.toUserMessage()) }
             }
         }
     }

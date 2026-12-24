@@ -181,9 +181,13 @@ class EntityRepository @Inject constructor(
         api.entityTypes().also { store.saveTypes(it) }.map { it.toDomain() }
     }
 
-    suspend fun getTags(): List<Tag> = onlineOr({ store.tags().ifEmpty { null } }) {
+    suspend fun getTags(): List<Tag> = onlineOr({ store.tags().ifEmpty { null } }) { fetchTags() }
+
+    // A collection without tags is valid. Optional suggestions must not block an offline save.
+    suspend fun getTagsForForm(): List<Tag> = onlineOr({ store.tags() }) { fetchTags() }
+
+    private suspend fun fetchTags(): List<Tag> =
         api.tags().also { store.saveTags(it) }.map { it.toDomain() }.sortedWith(polishOrderBy { it.name })
-    }
 
     private val treeMutex = Mutex()
 
@@ -328,7 +332,7 @@ class EntityRepository @Inject constructor(
     enum class WriteResult { SAVED, QUEUED }
 
     /** Tworzy przedmiot/pudełko/lokalizację. Zwraca ID (tymczasowe „local-…”, gdy offline). */
-    suspend fun createEntity(form: EntityForm): Pair<String, WriteResult> = store.access.write {
+    suspend fun createEntity(form: EntityForm, receipt: String? = null): Pair<String, WriteResult> = store.access.write {
         if (canWriteDirectly(listOf(form.parentId) + form.tagIds)) {
             try {
                 val id = remoteCreate(form)
@@ -339,7 +343,7 @@ class EntityRepository @Inject constructor(
             }
         }
         val localId = LocalIds.new()
-        store.enqueue(OfflineOp.Create(localId, form), str(R.string.queue_create, form.name.trim())) {
+        store.enqueue(OfflineOp.Create(localId, form, receipt), str(R.string.queue_create, form.name.trim())) {
             store.applyCreate(localId, form)
         }
         notifyChanged()

@@ -204,7 +204,7 @@ fun EntityEditScreen(
                 SaveBar(
                     saving = state.isSaving,
                     onSave = { viewModel.save() },
-                    onSaveAndNext = { viewModel.save(addNext = true) },
+                    onSaveAndNext = if (viewModel.fromLab) null else ({ viewModel.save(addNext = true) }),
                 )
             }
         },
@@ -248,6 +248,7 @@ fun EntityEditScreen(
             selectedId = state.form.parentId,
             forbidden = state.forbiddenParents,
             noneLabel = if (state.isLocationType) str(R.string.edit_none_location) else str(R.string.edit_no_place),
+            includeItems = viewModel.fromLab,
             onSelect = { id ->
                 viewModel.update { it.copy(parentId = id) }
                 showPicker = false
@@ -326,6 +327,7 @@ private fun FormContent(
 
         OutlinedTextField(
             value = form.name,
+            placeholder = state.hint?.let { suggestion -> { Text(suggestion) } },
             onValueChange = { v -> onChange { it.copy(name = v) } },
             label = { Text(str(R.string.edit_name_required)) },
             singleLine = true,
@@ -715,7 +717,7 @@ private fun PhotoSlot(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 /** Dolny pasek formularza dodawania: „Zapisz i dodaj następny” + „Zapisz”. */
 @Composable
-private fun SaveBar(saving: Boolean, onSave: () -> Unit, onSaveAndNext: () -> Unit) {
+private fun SaveBar(saving: Boolean, onSave: () -> Unit, onSaveAndNext: (() -> Unit)?) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -726,7 +728,7 @@ private fun SaveBar(saving: Boolean, onSave: () -> Unit, onSaveAndNext: () -> Un
                 .imePadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            OutlinedButton(onClick = onSaveAndNext, enabled = !saving, modifier = Modifier.weight(1.25f)) {
+            if (onSaveAndNext != null) OutlinedButton(onClick = onSaveAndNext, enabled = !saving, modifier = Modifier.weight(1.25f)) {
                 Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(str(R.string.edit_save_next), maxLines = 1, overflow = TextOverflow.Ellipsis)

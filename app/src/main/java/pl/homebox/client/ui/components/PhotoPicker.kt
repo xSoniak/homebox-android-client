@@ -42,8 +42,13 @@ class PhotoPickerLauncher internal constructor(
  *  - galeria: systemowy „Photo Picker” – bez żadnych uprawnień, do 10 zdjęć naraz.
  */
 @Composable
-fun rememberPhotoPicker(onPicked: (List<Uri>) -> Unit): PhotoPickerLauncher {
+fun rememberPhotoPicker(
+    single: Boolean = false,
+    onCapture: ((Uri, File) -> Unit)? = null,
+    onPicked: (List<Uri>) -> Unit,
+): PhotoPickerLauncher {
     val context = LocalContext.current
+    val currentCapture by rememberUpdatedState(onCapture)
     val currentOnPicked by rememberUpdatedState(onPicked)
     // Ścieżka pliku dla aparatu – zapamiętana także, gdyby system zamknął aplikację w tle.
     var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
@@ -52,7 +57,9 @@ fun rememberPhotoPicker(onPicked: (List<Uri>) -> Unit): PhotoPickerLauncher {
         val path = pendingCapture
         pendingCapture = null
         if (success && path != null) {
-            currentOnPicked(listOf(fileUri(context, File(path))))
+            val capture = File(path)
+            val uri = fileUri(context, capture)
+            currentCapture?.invoke(uri, capture) ?: currentOnPicked(listOf(uri))
         } else if (path != null) {
             File(path).delete()
         }
@@ -63,6 +70,7 @@ fun rememberPhotoPicker(onPicked: (List<Uri>) -> Unit): PhotoPickerLauncher {
         pendingCapture = file.absolutePath
         runCatching { takePicture.launch(fileUri(context, file)) }.onFailure {
             pendingCapture = null
+            file.delete()
             Toast.makeText(context, str(R.string.photo_no_camera_app), Toast.LENGTH_LONG).show()
         }
     }
@@ -79,12 +87,15 @@ fun rememberPhotoPicker(onPicked: (List<Uri>) -> Unit): PhotoPickerLauncher {
         }
     }
 
+    val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) currentOnPicked(listOf(uri))
+    }
     val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { uris ->
         if (uris.isNotEmpty()) currentOnPicked(uris)
     }
 
     val hasCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
-    return remember(hasCamera) {
+    return remember(hasCamera, single) {
         PhotoPickerLauncher(
             hasCamera = hasCamera,
             launchCamera = {
@@ -95,7 +106,8 @@ fun rememberPhotoPicker(onPicked: (List<Uri>) -> Unit): PhotoPickerLauncher {
                 }
             },
             launchGallery = {
-                pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                if (single) pickOne.launch(request) else pickMedia.launch(request)
             },
         )
     }

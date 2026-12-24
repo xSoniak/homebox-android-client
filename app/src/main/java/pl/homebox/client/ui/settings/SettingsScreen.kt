@@ -3,6 +3,9 @@
 
 package pl.homebox.client.ui.settings
 
+import androidx.core.content.edit
+import pl.homebox.client.ui.lab.labPrefs
+
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 
@@ -232,6 +235,14 @@ fun SettingsScreen(
                     }
                 }
 
+                SettingsSection(str(R.string.lab_title)) {
+                    val prefs = androidx.compose.ui.platform.LocalContext.current.labPrefs()
+                    var enabled by remember { mutableStateOf(prefs.getBoolean("enabled", false)) }
+                    SwitchRow(str(R.string.lab_batch), str(R.string.lab_info), enabled) {
+                        enabled = it
+                        prefs.edit { putBoolean("enabled", it) }
+                    }
+                }
                 SettingsSection(str(R.string.edit_photos)) {
                     SwitchRow(
                         title = str(R.string.settings_compress),

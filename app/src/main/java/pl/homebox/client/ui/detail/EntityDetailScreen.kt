@@ -57,6 +57,7 @@ import coil3.compose.AsyncImage
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import pl.homebox.client.ui.lab.labPrefs
 import pl.homebox.client.domain.model.Attachment
 import pl.homebox.client.ui.components.PhotoPickerLauncher
 import pl.homebox.client.ui.components.fileUri
@@ -313,7 +314,7 @@ fun EntityDetailScreen(
         floatingActionButton = {
             // Pudełko / lokalizacja: szybkie dodanie czegoś do środka (typ można zmienić w formularzu).
             val data = state.data
-            if (data != null && data.isContainer && !selecting) {
+            if (data != null && (data.isContainer || LocalContext.current.labPrefs().getBoolean("enabled", false)) && !selecting) {
                 LabeledFab(
                     onClick = { onAddInside(data.entity.id, false) },
                     icon = Icons.Outlined.Add,
@@ -677,7 +678,7 @@ private fun ColumnScope.InfoSections(
     }
 
     // Miejsce na przycisk „Dodaj tutaj” i pływający pasek.
-    Spacer(Modifier.size((if (data.isContainer) 88.dp else 16.dp) + LocalFloatingBarPadding.current))
+    Spacer(Modifier.size((if (data.isContainer || LocalContext.current.labPrefs().getBoolean("enabled", false)) 88.dp else 16.dp) + LocalFloatingBarPadding.current))
 }
 
 /** Zaznaczanie zawartości i przywracanie z archiwum – akcje przekazywane do sekcji szczegółów. */

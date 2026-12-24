@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import pl.homebox.client.domain.model.TreeNode
 import pl.homebox.client.domain.model.TreeRow
 import pl.homebox.client.domain.model.allContainerRows
+import pl.homebox.client.domain.model.destinationRows
 import pl.homebox.client.domain.model.searchContainers
 
 /**
@@ -64,11 +65,12 @@ fun LocationPickerSheet(
     noneLabel: String,
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit,
+    includeItems: Boolean = false,
 ) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     var query by rememberSaveable { mutableStateOf("") }
-    val rows: List<TreeRow> = remember(tree, query, forbidden) {
-        val all = if (query.isBlank()) tree.allContainerRows() else tree.searchContainers(query)
+    val rows: List<TreeRow> = remember(tree, query, forbidden, includeItems) {
+        val all = if (includeItems) tree.destinationRows(query) else if (query.isBlank()) tree.allContainerRows() else tree.searchContainers(query)
         all.filter { it.node.id !in forbidden }
     }
 

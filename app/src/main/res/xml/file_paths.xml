@@ -2,6 +2,7 @@
 <!-- SPDX-FileCopyrightText: 2026 HomeBox Android Client contributors -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <paths>
+    <files-path name="lab" path="lab/crops/" />
     <!-- Zdjęcia z aparatu przed wysłaniem na serwer. -->
     <cache-path name="photos" path="photos/" />
     <!-- Pobrane załączniki do otwarcia w innej aplikacji. -->

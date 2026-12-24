@@ -144,7 +144,7 @@ class CollectionRepository @Inject constructor(
 
     private suspend fun activate(id: String?) = withContext(NonCancellable) {
         active.set(id)
-        store.clearAll()
+        store.clearAll(clearLab = false)
     }
 
     /** Przełącza aplikację na inną kolekcję. */

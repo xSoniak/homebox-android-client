@@ -90,6 +90,23 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
 - **Locations and Archive.** Drag the active tab or tap either label to switch views. Both labels stay visible.
 - **Printing labels.** The panel opens halfway up the screen. Swipe up to expand it and reach the PDF preview and print controls.
 
+## Laboratory · Add from photo (experimental)
+
+This feature is **off by default**. Enable **Settings → Laboratory → Add from photo · BETA**.
+In **Items**, tap **Add** and choose **Add from photo**. Starting from **Add here** in a location,
+box or item sets the destination for the batch.
+
+1. Take a photo or choose one from the gallery. Leave some space between objects on a plain surface.
+2. Check up to 20 frames. Drag a corner to resize, move a frame or draw a missing one. You can undo
+   changes or run detection again. Glass, reflections and touching objects can confuse detection.
+3. Create the queue, check the destination and review each crop before saving. Names and counts
+   are suggestions. You can group similar items or keep them separate.
+
+Detection runs on the phone without an AI model. The app keeps a local working copy and drafts so
+you can resume. Saving sends the selected crop to your HomeBox server, including anything visible
+inside the frame. Offline saves wait for sync. Turning the feature off hides the session.
+**Delete session** removes local drafts and working images. Saved items and pending uploads remain.
+
 ## Requirements
 
 - HomeBox **0.27 or newer** (the API moved to `/api/v1/entities` and labels became tags in 0.27;
@@ -203,7 +220,7 @@ The recipe is a draft for fdroiddata. It does not imply availability in the stor
 - The session token or API key (and, optionally, the password for automatic re-login) is encrypted with an
   AES-256 key stored in the **Android Keystore**.
 - Plain HTTP is allowed (for LAN servers); the app warns when a non-local address uses `http://`.
-- Barcode recognition runs on the device; camera images are never sent anywhere.
+- Barcode recognition runs on the device; scanner frames stay on the device.
 - No analytics, no third-party services – the app talks only to your HomeBox server.
 - Signing out deletes the token, the saved password and the offline copy.
 - Password and API-key fields expose only dots to accessibility services (other apps with that permission cannot

@@ -66,7 +66,7 @@ class PhotoProcessor @Inject constructor(
         PreparedPhoto(bytes, name, "image/jpeg")
     }
 
-    private fun decodeScaled(uri: Uri, maxDim: Int): Bitmap =
+    internal fun decodeScaled(uri: Uri, maxDim: Int): Bitmap =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // ImageDecoder sam obraca zdjęcie wg EXIF.
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->

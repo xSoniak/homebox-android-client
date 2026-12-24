@@ -2,6 +2,11 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 26.1.9
+- Add an experimental photo batch tool under **Settings → Laboratory**. It is off by default.
+- Review up to 20 suggested crops, adjust frames, group similar items and choose a shared location, box or item.
+- Resume unfinished batches and track offline uploads per item. Photo analysis runs locally without an AI model.
+
 ## 26.1.8
 - Fix a missing **Move here** button when moving one or more items into an empty box or another item. The existing checks still prevent moving an item into itself or one of its descendants.
 

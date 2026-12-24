@@ -7,6 +7,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.SideEffect
+import pl.homebox.client.ui.lab.*
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.navigation.compose.currentBackStackEntryAsState
 import pl.homebox.client.util.str
@@ -113,6 +114,19 @@ private val topLevelDestinations = listOf(
 @Composable
 fun MainScaffold() {
     val navController = rememberNavController()
+    val labPreferences = androidx.compose.ui.platform.LocalContext.current.labPrefs()
+    var addMenu by rememberSaveable { mutableStateOf(false) }
+    var addParent by rememberSaveable { mutableStateOf<String?>(null) }
+    fun addItem(parentId: String?) {
+        if (labPreferences.getBoolean("enabled", false)) {
+            addParent = parentId
+            addMenu = true
+        } else navController.navigate(EntityEditRoute(parentId = parentId))
+    }
+    if (addMenu) AddMenu({ addMenu = false }, { batch ->
+        addMenu = false
+        if (batch) navController.navigate(LabRoute(addParent)) else navController.navigate(EntityEditRoute(parentId = addParent))
+    })
     val currentEntry by navController.currentBackStackEntryAsState()
     val hazeState = rememberHazeState()
 
@@ -146,7 +160,7 @@ fun MainScaffold() {
     // (Wcześniej liczone z całego stosu `navController.currentBackStack` – to API wewnętrzne biblioteki,
     // które może zniknąć przy aktualizacji. Teraz pamiętamy ostatni ekran główny.)
     val currentDestination = currentEntry?.destination
-    val showBar = currentDestination?.hasRoute(EntityEditRoute::class) != true
+    val showBar = currentDestination?.hasRoute(LabRoute::class) != true && currentDestination?.hasRoute(EntityEditRoute::class) != true
 
     var lastTopIndex by rememberSaveable { mutableIntStateOf(0) }
     val topIndex = currentDestination?.let { d -> topLevelDestinations.indexOfFirst { d.hasRoute(it.routeClass) } } ?: -1
@@ -174,7 +188,9 @@ fun MainScaffold() {
             composable<ItemsRoute> {
                 ItemsScreen(
                     onOpenEntity = openEntity,
-                    onAdd = { navController.navigate(EntityEditRoute()) },
+                    onAdd = {
+                        addItem(null)
+                    },
                     searchFocusPending = searchFocusPending,
                     onSearchFocusHandled = { searchFocusPending = false },
                     pendingLocationFilter = pendingFilterId?.let { LocationFilterRequest(it, pendingFilterName.orEmpty()) },
@@ -234,7 +250,8 @@ fun MainScaffold() {
                     onShowItemsIn = showItemsIn,
                     onEdit = { id -> navController.navigate(EntityEditRoute(id = id)) },
                     onAddInside = { parentId, location ->
-                        navController.navigate(EntityEditRoute(parentId = parentId, location = location))
+                        if (location) navController.navigate(EntityEditRoute(parentId = parentId, location = true))
+                        else addItem(parentId)
                     },
                     onStartMove = startMove,
                     onOpenMaintenance = { id, name -> navController.navigate(MaintenanceRoute(entityId = id, name = name)) },
@@ -246,12 +263,18 @@ fun MainScaffold() {
                     onOpenEntity = openEntity,
                 )
             }
-            composable<EntityEditRoute> {
+            composable<LabRoute> {
+                LabScreen({ navController.popBackStack() }) { c, parent ->
+                    navController.navigate(EntityEditRoute(parentId = parent, candidate = c.key))
+                }
+            }
+            composable<EntityEditRoute> { entry ->
+                val fromLab = entry.toRoute<EntityEditRoute>().candidate != null
                 EntityEditScreen(
                     onClose = { navController.popBackStack() },
                     onCreated = { id ->
                         // Po dodaniu: od razu szczegóły nowego obiektu (formularz znika ze stosu).
-                        navController.navigate(EntityDetailRoute(id)) {
+                        if (fromLab) navController.popBackStack() else navController.navigate(EntityDetailRoute(id)) {
                             popUpTo<EntityEditRoute> { inclusive = true }
                         }
                     },

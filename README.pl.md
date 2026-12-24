@@ -59,6 +59,23 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 
 ---
 
+## Laboratorium · Dodawanie ze zdjęcia (funkcja eksperymentalna)
+
+Funkcja jest **domyślnie wyłączona**. Włącz ją w **Ustawienia → Laboratorium → Dodawanie ze zdjęcia · BETA**.
+W zakładce **Przedmioty** wybierz **Dodaj → Dodawanie ze zdjęcia**. Jeśli zaczniesz od **Dodaj tutaj**
+w lokalizacji, pudełku lub przedmiocie, aplikacja ustawi je jako miejsce dla całej serii.
+
+1. Zrób zdjęcie lub wybierz je z galerii. Najlepiej rozłóż rzeczy na jednolitym tle z odstępami.
+2. Sprawdź do 20 ramek. Przeciągnij narożnik, przesuń ramkę lub dorysuj brakującą. Możesz cofnąć
+   zmiany i ponowić wykrywanie. Szkło, odbicia i stykające się rzeczy mogą utrudniać wykrywanie.
+3. Utwórz kolejkę, sprawdź miejsce i przejrzyj każdy kadr przed zapisem. Nazwy i liczby sztuk są
+   podpowiedziami. Podobne rzeczy możesz połączyć lub zapisać osobno.
+
+Analiza odbywa się na telefonie bez modelu AI. Aplikacja przechowuje roboczą kopię zdjęcia i szkice,
+aby można było wrócić do sesji. Przy zapisie na Twój serwer HomeBox trafia wybrany kadr ze wszystkim,
+co widać w ramce. Zapisy offline czekają na synchronizację. Wyłączenie funkcji ukrywa sesję.
+**Usuń sesję** kasuje szkice i obrazy robocze z telefonu. Zapisane rzeczy i pliki oczekujące na wysłanie pozostają.
+
 ## Instalacja na telefonie – krok po kroku
 
 **Podpisy APK.** GitHub i F-Droid używają różnych kluczy. Przed zmianą źródła zsynchronizuj kolejkę i sprawdź zmiany na serwerze. Odinstalowanie usuwa lokalne dane.

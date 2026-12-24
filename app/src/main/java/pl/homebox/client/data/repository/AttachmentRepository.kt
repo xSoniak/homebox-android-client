@@ -68,6 +68,7 @@ class AttachmentRepository @Inject constructor(
         entityId: String,
         uris: List<Uri>,
         hasPrimaryPhoto: Boolean,
+        receipt: String? = null,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): UploadResult = store.access.write {
         val compress = settings.compressPhotos.first()
@@ -108,7 +109,7 @@ class AttachmentRepository @Inject constructor(
         if (toQueue.isNotEmpty()) {
             val name = runCatching { store.entity(realId)?.detail?.name }.getOrNull().orEmpty()
             store.enqueue(
-                OfflineOp.Photos(realId, toQueue, firstIsPrimary = queueFirstPrimary),
+                OfflineOp.Photos(realId, toQueue, firstIsPrimary = queueFirstPrimary, receipt = receipt),
                 plural(R.plurals.queue_photos, toQueue.size, toQueue.size, name),
             )
         }

@@ -1,0 +1,1 @@
+Eksperymentalne dodawanie ze zdjęcia jest domyślnie wyłączone. Włącz je w Ustawienia → Laboratorium, aby sprawdzić do 20 kadrów, wybrać wspólne miejsce i zapisać przedmioty online lub offline.
