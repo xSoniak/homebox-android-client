@@ -289,8 +289,9 @@ fun EntityDetailScreen(
                 },
             )
             // Tryb przenoszenia: przycisk u góry (nie da się go kliknąć przypadkiem przy przewijaniu).
+            // Także pusty przedmiot może przyjąć pierwszą rzecz, zanim zostanie rozpoznany jako pojemnik.
             val data = state.data
-            if (moveMode != null && moveMode.isActive && data != null && data.isContainer) {
+            if (moveMode != null && moveMode.isActive && data != null) {
                 val ids = moveMode.ids
                 val blocked = when {
                     data.entity.id in ids -> str(R.string.move_blocked_self)
