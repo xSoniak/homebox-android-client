@@ -80,9 +80,10 @@ co widać w ramce. Zapisy offline czekają na synchronizację. Wyłączenie funk
 
 **Podpisy APK.** GitHub i F-Droid używają różnych kluczy. Przed zmianą źródła zsynchronizuj kolejkę i sprawdź zmiany na serwerze. Odinstalowanie usuwa lokalne dane.
 
-> **Android 17 i nowsze:** przy pierwszym uruchomieniu system zapyta o **dostęp do sieci lokalnej** – zezwól.
-> Bez tego adres domowy (np. `http://192.168.1.10:3100`) „nie odpowiada” i działa tylko adres publiczny.
-> Zgodę można dać później: Ustawienia aplikacji → przycisk „Zezwól” przy adresach serwera albo ustawienia systemu.
+> **Android 17 i nowsze** mogą wymagać zgody na **dostęp do sieci lokalnej** dla adresu głównego lub zapasowego.
+> Dotyczy to też domen, które w domowej sieci Wi-Fi wskazują na prywatny adres IP (split DNS).
+> Jeśli HomeBox pokazuje tryb offline, przetestuj połączenie w tej sieci i zezwól na dostęp, gdy pojawi się pytanie.
+> Zgodę możesz też nadać w uprawnieniach aplikacji w Androidzie.
 
 Pobierz podpisany APK z [najnowszego wydania](../../releases/latest). Na większość telefonów wybierz **arm64**.
 Jeśli nie wiesz, który plik wybrać, pobierz **uniwersalny**. Możesz też zbudować aplikację samodzielnie.

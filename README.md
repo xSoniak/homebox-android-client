@@ -202,9 +202,10 @@ The recipe is a draft for fdroiddata. It does not imply availability in the stor
 
 ## First launch
 
-> **Android 17+:** the system asks for **local network access** – allow it, otherwise a LAN address
-> (e.g. `http://192.168.1.10:3100`) does not respond and only the public address works.
-> You can allow it later in Settings → server addresses (“Allow”) or in the system app settings.
+> **Android 17 and later** may require **local network access** for either server address.
+> This includes domains that resolve to a private IP on home Wi-Fi (split DNS).
+> If HomeBox appears offline, test the connection on that network and allow access when prompted.
+> You can also grant access in Android’s app permissions.
 
 1. **Main address** – usually the LAN address, e.g. `http://192.168.1.10:3100`.
 2. **Backup address** (optional) – the public one, e.g. `https://box.example.com`.

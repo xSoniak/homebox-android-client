@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,7 +55,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import pl.homebox.client.data.local.SettingsRepository
 import javax.inject.Inject
+import pl.homebox.client.data.offline.NetworkStatus
+import pl.homebox.client.data.remote.LocalServerCheck
 import pl.homebox.client.data.remote.ServerUrls
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import pl.homebox.client.util.str
 
 /**
@@ -71,18 +79,13 @@ object LocalNetworkAccess {
 
     fun isGranted(context: Context): Boolean =
         !isRequired || ContextCompat.checkSelfPermission(context, PERMISSION) == PackageManager.PERMISSION_GRANTED
-
-    /** Czy któryś z adresów serwera jest w sieci lokalnej. */
-    fun usesLocal(urls: Collection<String?>): Boolean = urls.any { raw ->
-        val host = raw?.takeIf { it.isNotBlank() }?.let { ServerUrls.normalize(it)?.host }
-        host != null && ServerUrls.looksLocal(host)
-    }
 }
 
 /** Prośba o dostęp do sieci lokalnej, gdy jest potrzebny. */
 @Stable
 class LocalNetworkRequester internal constructor(
     private val context: Context,
+    private val scope: CoroutineScope,
     private val launch: () -> Unit,
 ) {
     /** Zgoda jest (albo niepotrzebna na tej wersji Androida). */
@@ -91,22 +94,37 @@ class LocalNetworkRequester internal constructor(
 
     internal var pending: (() -> Unit)? = null
     internal var asked = false
+    private var checking: Job? = null
+    internal var resumeCount by mutableIntStateOf(0)
+        private set
 
     /**
      * Wykonuje [action]; jeśli adresy są lokalne, a zgody brak – najpierw pyta o nią.
      * Akcja wykona się niezależnie od odpowiedzi (przy odmowie adres lokalny po prostu nie zadziała).
      */
     fun run(urls: Collection<String?>, action: () -> Unit) {
-        if (granted || !LocalNetworkAccess.usesLocal(urls)) {
+        if (granted) {
             action()
             return
         }
+        if (pending != null) return
+        val hosts = LocalServerCheck.hosts(urls)
+        checking?.cancel()
+        checking = scope.launch {
+            if (LocalServerCheck.usesLocal(hosts)) request(action) else action()
+        }
+    }
+
+    internal fun request(action: () -> Unit) {
+        if (granted) return action()
+        if (pending != null) return
         pending = action
         launch()
     }
 
     /** Przycisk „Zezwól”: okno systemowe, a po trwałej odmowie – ustawienia aplikacji. */
     fun requestOrOpenSettings() {
+        if (pending != null || checking?.isActive == true) return
         val activity = context.findActivity()
         val canAsk = !asked || (activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity, LocalNetworkAccess.PERMISSION))
         if (canAsk) {
@@ -120,6 +138,7 @@ class LocalNetworkRequester internal constructor(
 
     internal fun refresh() {
         granted = LocalNetworkAccess.isGranted(context)
+        resumeCount++
     }
 }
 
@@ -135,7 +154,8 @@ fun rememberLocalNetworkRequester(): LocalNetworkRequester {
             r.pending = null
         }
     }
-    val requester = remember { LocalNetworkRequester(context) { launcher.launch(LocalNetworkAccess.PERMISSION) } }
+    val scope = rememberCoroutineScope()
+    val requester = remember { LocalNetworkRequester(context, scope) { launcher.launch(LocalNetworkAccess.PERMISSION) } }
     holder = requester
     // Zgodę można dać też w ustawieniach systemu – sprawdzamy po powrocie do aplikacji.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { requester.refresh() }
@@ -145,7 +165,16 @@ fun rememberLocalNetworkRequester(): LocalNetworkRequester {
 /** Ostrzeżenie „brak dostępu do sieci lokalnej” z przyciskiem „Zezwól” (tylko gdy dotyczy). */
 @Composable
 fun LocalNetworkWarning(requester: LocalNetworkRequester, urls: Collection<String?>, modifier: Modifier = Modifier) {
-    if (requester.granted || !LocalNetworkAccess.usesLocal(urls)) return
+    if (requester.granted) return
+    val hosts = remember(urls) { LocalServerCheck.hosts(urls) }
+    var local by remember(hosts) { mutableStateOf(hosts.any(ServerUrls::looksLocal)) }
+    LaunchedEffect(hosts, requester.resumeCount) {
+        if (!hosts.any(ServerUrls::looksLocal)) {
+            delay(800)
+            local = LocalServerCheck.usesLocal(hosts)
+        }
+    }
+    if (!local) return
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -169,7 +198,15 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 /** Zapisane adresy serwera – do pytania o dostęp do sieci lokalnej przy starcie aplikacji. */
 @HiltViewModel
-class LocalNetworkViewModel @Inject constructor(settings: SettingsRepository) : ViewModel() {
+class LocalNetworkViewModel @Inject constructor(
+    settings: SettingsRepository,
+    private val network: NetworkStatus,
+) : ViewModel() {
+    fun retryIfOffline() {
+        if (!network.isOnline) viewModelScope.launch { network.probe() }
+    }
+
+    val online = network.online
     val serverUrls: StateFlow<List<String?>?> = settings.serverConfig
         .map { listOf(it.primaryUrl, it.secondaryUrl) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -185,11 +222,13 @@ fun AskLocalNetworkOnStart(vm: LocalNetworkViewModel = hiltViewModel()) {
     val requester = rememberLocalNetworkRequester()
     val urls by vm.serverUrls.collectAsStateWithLifecycle()
     var asked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(urls) {
+    val online by vm.online.collectAsStateWithLifecycle()
+    LaunchedEffect(urls, requester.resumeCount, online) {
         val list = urls ?: return@LaunchedEffect
-        if (!asked && !requester.granted && LocalNetworkAccess.usesLocal(list)) {
+        if (asked || requester.granted) return@LaunchedEffect
+        if (LocalServerCheck.usesLocal(LocalServerCheck.hosts(list))) {
             asked = true
-            requester.run(list) {}
+            requester.request { if (requester.granted) vm.retryIfOffline() }
         }
     }
 }

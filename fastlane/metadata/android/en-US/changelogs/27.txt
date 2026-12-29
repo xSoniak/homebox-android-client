@@ -1,0 +1,1 @@
+On Android 17 and later, HomeBox now asks for local network access when the main or backup domain resolves to a local IP. This fixes a case where HomeBox appeared offline on home Wi-Fi.

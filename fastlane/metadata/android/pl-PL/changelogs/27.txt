@@ -1,0 +1,1 @@
+Na Androidzie 17 i nowszych HomeBox prosi o dostęp do sieci lokalnej także wtedy, gdy domena serwera głównego lub zapasowego wskazuje na lokalny adres IP. Brak tego pytania mógł powodować przejście w tryb offline w domowej sieci Wi-Fi.
