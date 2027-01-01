@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="art/logo.svg" width="112" alt="HomeBox">
+</p>
+
 # HomeBox – klient na Androida
 
 [English](README.md) · **Polski**
