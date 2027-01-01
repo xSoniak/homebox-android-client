@@ -2,6 +2,12 @@
 
 [English](TRANSLATING.md)
 
+Niemiecki, francuski, hiszpański, włoski i rosyjski to wstępne tłumaczenia automatyczne. Mogą zawierać błędy. Jeśli znasz któryś z tych języków, pomóż nam poprawić tłumaczenie.
+
+Aby poprawić tłumaczenie, zmień tylko odpowiednie wpisy w jego pliku. W pull requeście podaj nazwę ekranu, obecny tekst, propozycję i uzasadnienie. Możesz też [zgłosić błąd tłumaczenia](https://github.com/xSoniak/homebox-android-client/issues/new) bez edycji kodu.
+
+`de` · Deutsch · `fr` · Français · `es` · Español · `it` · Italiano · `ru` · Русский
+
 1. Otwórz [angielski plik źródłowy](../../app/src/main/res/values/strings.xml). Zachowaj nagłówek licencji SPDX. Możesz dopisać informację o swoim autorstwie.
 2. Dla niemieckiego utwórz `app/src/main/res/values-de/strings.xml`. Zamiast `de` możesz użyć dwu- lub trzyliterowego kodu języka zapisanego małymi literami. Przykład dla odmiany regionalnej to `values-pt-rBR`. Każde tłumaczenie umieszczamy w jednym pliku. Inne kwalifikatory Androida wymagają wcześniejszego uzgodnienia.
 3. Tłumacz treść elementów. Zachowaj nazwy kluczy, argumenty takie jak `%1$s` i `%2$d`, znaki specjalne XML i Androida oraz podziały wierszy. Pomiń wpisy z `translatable="false"`. Przy liczbie mnogiej dodaj formy właściwe dla języka, w tym obowiązkowo `other`.

@@ -2,6 +2,12 @@
 
 [Polski](TRANSLATING.pl.md)
 
+German, French, Spanish, Italian and Russian are preliminary machine translations and may contain errors. Native speakers are welcome to review them and suggest corrections.
+
+To correct an existing translation, edit only the affected entries in its file. In your pull request, include the screen name, the original wording, your suggestion and the reason. You can also [report a translation issue](https://github.com/xSoniak/homebox-android-client/issues/new) without editing code.
+
+`de` · Deutsch · `fr` · Français · `es` · Español · `it` · Italiano · `ru` · Русский
+
 1. Use [the English source](../../app/src/main/res/values/strings.xml) as a reference. Keep the SPDX license header and add your own attribution if desired.
 2. Create `app/src/main/res/values-de/strings.xml` for German. Replace `de` with a two- or three-letter lowercase language code. For a regional translation use a folder such as `values-pt-rBR`. Stick to one file per language. For scripts or other Android qualifiers, discuss support first.
 3. Translate the text inside each element. Preserve key names, numbered arguments such as `%1$s` and `%2$d`, XML escapes, Android escapes and line breaks. Skip entries marked `translatable="false"`. Include the plural forms your language needs, always including `other`.

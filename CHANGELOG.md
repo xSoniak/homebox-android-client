@@ -2,7 +2,8 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
-## 27.1.0 (preview)
+## 27.1.0
+- German, French, Spanish, Italian and Russian are preliminary machine translations and may contain errors. Native speakers are welcome to review them and suggest corrections.
 - Choose a language from a scrollable sheet in Settings → Appearance. Search appears when more than eight translations are available.
 - Discover additional translations from Android XML files at build time. Missing community entries use English, even offline.
 - Report translation coverage and check formatting arguments in CI. See the [translation guide](docs/translations/TRANSLATING.md).

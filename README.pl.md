@@ -44,7 +44,7 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
   innych kodem, linkiem albo kodem QR i dołączanie do cudzej kolekcji kodem.
 - Kolekcje (np. drugi dom): przełączanie, zakładanie i usuwanie (z potwierdzeniem hasłem).
 - Administracja serwera (jak na stronie) z ponownym potwierdzeniem hasłem.
-- Język polski i angielski (Systemowy / Polski / English), motyw jasny/ciemny, telefon i tablet.
+- Siedem języków, jasny i ciemny motyw oraz obsługa telefonów i tabletów. Niemiecki, francuski, hiszpański, włoski i rosyjski to wstępne tłumaczenia automatyczne. Mogą zawierać błędy. Jeśli znasz któryś z tych języków, pomóż nam poprawić tłumaczenie. [Instrukcja dla tłumaczy](docs/translations/TRANSLATING.pl.md).
 
 ---|---|---|
 | 1 | Logowanie, dwa adresy serwera z automatycznym przełączaniem, lista przedmiotów z wyszukiwaniem i sortowaniem, szczegóły ze zdjęciami, ustawienia, pływający „szklany” pasek nawigacji | ✅ |
@@ -54,7 +54,7 @@ Aplikacja (Kotlin + Jetpack Compose + Material 3) dla self-hostowanego
 | 5 | Skaner etykiet QR, latarka, ręczne wpisanie numeru, wyszukiwanie obcych kodów | ✅ |
 | 6 | Tryb offline z kolejką zmian, „Dodaj tutaj”, „Zapisz i dodaj następny”, dopracowanie | ✅ |
 | 7 | Administracja serwera (jak na stronie) z ponownym potwierdzeniem hasłem | ✅ |
-| 8 | Kolekcje (np. drugi dom): przełączanie i zakładanie w zakładce Lokalizacje; język angielski (Systemowy / Polski / English) | ✅ |
+| 8 | Kolekcje (np. drugi dom): przełączanie i zakładanie w zakładce Lokalizacje; wybór języka aplikacji | ✅ |
 | 9 | Zaznaczanie i przenoszenie hurtem, etykiety QR do druku (PDF), archiwum z przywracaniem, usuwanie kolekcji (hasło) | ✅ |
 
 ---
@@ -366,6 +366,8 @@ w środku i ich zawartość oraz zarchiwizowane rzeczy, dlatego pokazuje osobne 
 ### Język
 
 W panelu **Ustawienia → Wygląd → Język** wybierz język systemowy (domyślnie) lub jeden z języków dostępnych offline.
+Dostępne są polski i angielski. Niemiecki, francuski, hiszpański, włoski i rosyjski to wstępne tłumaczenia automatyczne. Mogą zawierać błędy. Jeśli znasz któryś z tych języków, pomóż nam poprawić tłumaczenie.
+
 Brakujące wpisy wyświetlają się po angielsku. [Dodaj tłumaczenie](docs/translations/TRANSLATING.pl.md).
 Zmiana działa od razu, bez ponownego uruchamiania. Na Androidzie 13+ język aplikacji można
 też zmienić w ustawieniach systemu (Aplikacje → HomeBox → Język).
