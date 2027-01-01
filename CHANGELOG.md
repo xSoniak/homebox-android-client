@@ -2,6 +2,9 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 27.1.1
+- Thanks to Philip ([@Hellraiser28](https://github.com/Hellraiser28)) for revising 499 German strings and 21 plural groups in [PR #5](https://github.com/xSoniak/homebox-android-client/pull/5). The new wording follows the HomeBox web interface and clarifies filters, collection switching and save actions.
+
 ## 27.1.0
 - German, French, Spanish, Italian and Russian are preliminary machine translations and may contain errors. Native speakers are welcome to review them and suggest corrections.
 - Choose a language from a scrollable sheet in Settings → Appearance. Search appears when more than eight translations are available.

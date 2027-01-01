@@ -2,7 +2,7 @@
 
 [Polski](TRANSLATING.pl.md)
 
-German, French, Spanish, Italian and Russian are preliminary machine translations and may contain errors. Native speakers are welcome to review them and suggest corrections.
+Philip ([@Hellraiser28](https://github.com/Hellraiser28)) revised the AI-assisted German translation in [PR #5](https://github.com/xSoniak/homebox-android-client/pull/5). French, Spanish, Italian and Russian are preliminary machine translations. Translations may contain errors. Corrections are welcome. Missing entries use English.
 
 To correct an existing translation, edit only the affected entries in its file. In your pull request, include the screen name, the original wording, your suggestion and the reason. You can also [report a translation issue](https://github.com/xSoniak/homebox-android-client/issues/new) without editing code.
 

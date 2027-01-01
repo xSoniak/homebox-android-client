@@ -2,7 +2,7 @@
 
 [English](TRANSLATING.md)
 
-Niemiecki, francuski, hiszpański, włoski i rosyjski to wstępne tłumaczenia automatyczne. Mogą zawierać błędy. Jeśli znasz któryś z tych języków, pomóż nam poprawić tłumaczenie.
+Philip ([@Hellraiser28](https://github.com/Hellraiser28)) poprawił niemieckie tłumaczenie przygotowane z pomocą AI w [PR #5](https://github.com/xSoniak/homebox-android-client/pull/5). Francuski, hiszpański, włoski i rosyjski to wstępne tłumaczenia automatyczne. Wszystkie tłumaczenia mogą zawierać błędy. Zapraszamy do zgłaszania poprawek. Brakujące wpisy wyświetlają się po angielsku.
 
 Aby poprawić tłumaczenie, zmień tylko odpowiednie wpisy w jego pliku. W pull requeście podaj nazwę ekranu, obecny tekst, propozycję i uzasadnienie. Możesz też [zgłosić błąd tłumaczenia](https://github.com/xSoniak/homebox-android-client/issues/new) bez edycji kodu.
 

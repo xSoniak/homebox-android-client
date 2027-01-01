@@ -42,7 +42,7 @@ Szczegółowy opis wszystkich funkcji: **[Poradnik użytkownika](docs/USER_GUIDE
 
 ## Tłumaczenia
 
-Polski i angielski są kompletne. Niemiecki, francuski, hiszpański, włoski i rosyjski to wstępne tłumaczenia automatyczne i mogą zawierać błędy — jeśli znasz któryś z tych języków, pomóż nam je poprawić. Brakujące wpisy wyświetlają się po angielsku (także offline). Zobacz **[Instrukcję dla tłumaczy](docs/translations/TRANSLATING.pl.md)**.
+Philip ([@Hellraiser28](https://github.com/Hellraiser28)) poprawił niemieckie tłumaczenie przygotowane z pomocą AI w [PR #5](https://github.com/xSoniak/homebox-android-client/pull/5). Francuski, hiszpański, włoski i rosyjski to wstępne tłumaczenia automatyczne. Wszystkie tłumaczenia mogą zawierać błędy. Zapraszamy do zgłaszania poprawek. Brakujące wpisy wyświetlają się po angielsku. [Instrukcję dla tłumaczy](docs/translations/TRANSLATING.pl.md).
 
 ## Wymagania
 

@@ -42,7 +42,7 @@ Full feature walkthrough: **[User Guide](docs/USER_GUIDE.md)**.
 
 ## Translations
 
-English and Polish are complete. German, French, Spanish, Italian, and Russian are preliminary machine translations and may contain errors — native speakers are welcome to review them and suggest corrections. Missing keys fall back to English, even offline. See the **[Translation Guide](docs/translations/TRANSLATING.md)**.
+Philip ([@Hellraiser28](https://github.com/Hellraiser28)) revised the AI-assisted German translation in [PR #5](https://github.com/xSoniak/homebox-android-client/pull/5). French, Spanish, Italian and Russian are preliminary machine translations. Translations may contain errors. Corrections are welcome. Missing entries use English. [Translation Guide](docs/translations/TRANSLATING.md).
 
 ## Requirements
 
