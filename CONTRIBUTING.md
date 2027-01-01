@@ -18,6 +18,7 @@ echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 - Kotlin official code style (`kotlin.code.style=official`).
 - UI texts go to **both** `app/src/main/res/values/strings.xml` (English) and
   `app/src/main/res/values-pl/strings.xml` (Polish). Use `str(R.string.x)` / `plural(...)` from `util/Texts.kt`.
+- [Translation guide](docs/translations/TRANSLATING.md) for adding a language with a single XML file.
 - Pure logic (tree building, merging, parsing) belongs in `domain/` and should have unit tests.
 - Every source file starts with an SPDX header (CI checks it):
   ```kotlin

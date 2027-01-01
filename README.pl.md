@@ -365,8 +365,9 @@ w środku i ich zawartość oraz zarchiwizowane rzeczy, dlatego pokazuje osobne 
 
 ### Język
 
-**Ustawienia → Wygląd → Język:** *Systemowy* (domyślnie – polski na polskim telefonie, angielski na pozostałych),
-*Polski* albo *English*. Zmiana działa od razu, bez ponownego uruchamiania. Na Androidzie 13+ język aplikacji można
+W panelu **Ustawienia → Wygląd → Język** wybierz język systemowy (domyślnie) lub jeden z języków dostępnych offline.
+Brakujące wpisy wyświetlają się po angielsku. [Dodaj tłumaczenie](docs/translations/TRANSLATING.pl.md).
+Zmiana działa od razu, bez ponownego uruchamiania. Na Androidzie 13+ język aplikacji można
 też zmienić w ustawieniach systemu (Aplikacje → HomeBox → Język).
 
 ### Administracja serwera

@@ -186,15 +186,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private val _language = MutableStateFlow(AppLanguage.current())
-    /** Język aplikacji: systemowy (domyślnie), polski albo angielski. */
-    val language: StateFlow<AppLanguage> = _language.asStateFlow()
-
-    /** Zmienia język – ekran przerysuje się od razu w nowym języku. */
-    fun setLanguage(language: AppLanguage) {
-        _language.value = language
-        AppLanguage.apply(language)
-    }
+    fun setLanguage(language: AppLanguage) = AppLanguage.apply(language)
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }

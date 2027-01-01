@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import java.util.Properties
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
+import org.w3c.dom.Element
 
 // Silnik skanera kodów (gradle.properties: homebox.scanner, albo -Phomebox.scanner=… przy budowaniu):
 //  - zxing (domyślnie) – zxing-cpp (odczyt) + ZXing (generowanie), w pełni otwarte oprogramowanie (Apache-2.0),
@@ -21,6 +26,56 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+// Standard Android language folders, including values-pt-rBR.
+val translations = fileTree("src/main/res") { include("values-*/strings.xml") }.files
+    .map { it.parentFile.name.removePrefix("values-") }
+    .filter { it.matches(Regex("[a-z]{2,3}(-r[A-Z]{2})?")) && it != "en" }
+    .sorted()
+
+// Supply English text even when Android has another secondary locale (e.g. Polish).
+abstract class EnglishFallback : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun generate() {
+        val dir = output.get().asFile
+        dir.deleteRecursively()
+        val parser = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        }.newDocumentBuilder()
+        fun entries(file: File) = parser.parse(file).documentElement.childNodes.let { nodes ->
+            (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }
+                .filter { it.getAttribute("translatable") != "false" }
+                .associateBy { it.tagName to it.getAttribute("name") }
+        }
+        val base = sources.files.single { it.parentFile.name == "values" }
+        val english = entries(base)
+        for (file in sources.files - base) {
+            val missing = english - entries(file).keys
+            if (missing.isEmpty()) continue
+            check(file.parentFile.name != "values-pl") { "Missing Polish keys: " + missing.keys }
+            val doc = parser.newDocument()
+            val root = doc.createElement("resources")
+            doc.appendChild(root)
+            missing.values.forEach { root.appendChild(doc.importNode(it, true)) }
+            val dest = dir.resolve(file.parentFile.name).resolve("fallback.xml")
+            dest.parentFile.mkdirs()
+            TransformerFactory.newInstance().newTransformer().transform(DOMSource(doc), StreamResult(dest))
+        }
+        dir.mkdirs()
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val fallback = tasks.register<EnglishFallback>("englishFallback" + variant.name.replaceFirstChar { it.uppercase() }) {
+        sources.from(file("src/main/res/values/strings.xml"))
+        translations.forEach { sources.from(file("src/main/res/values-$it/strings.xml")) }
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(fallback, EnglishFallback::output)
+}
+
 android {
     dependenciesInfo { includeInApk = false }
     namespace = "pl.homebox.client"
@@ -31,12 +86,15 @@ android {
         }
     }
 
-    // Oba języki muszą być dostępne także po zmianie języka bez internetu.
+    // Wszystkie języki muszą być dostępne także po zmianie języka bez internetu.
     bundle.language.enableSplit = false
+
+    // Community translations may lag. CI checks the mandatory EN and PL sets.
+    lint { warning += setOf("MissingTranslation", "ExtraTranslation") }
 
     androidResources {
         // Tylko języki, które aplikacja naprawdę ma (mniejszy plik APK).
-        localeFilters += listOf("en", "pl")
+        localeFilters += listOf("en") + translations
         // Lista języków dla systemowego wyboru języka aplikacji (Android 13+).
         generateLocaleConfig = true
     }
@@ -45,9 +103,11 @@ android {
         applicationId = "pl.homebox.client"
         minSdk = 26
         targetSdk = 37
-        versionCode = 27
-        // Numeracja RR.x.y: rok wydania (2026 → 26), wersja główna, poprawki.
-        versionName = "26.1.10"
+        val tags = (listOf("en") + translations).joinToString(",") { it.replace("-r", "-") }
+        buildConfigField("String", "LANGUAGE_TAGS", "\"$tags\"")
+        versionCode = 28
+        // Numeracja RR.x.y: rok wydania (2027 → 27), wersja główna, poprawki.
+        versionName = "27.1.0"
 
         // Testy ekranów (app/src/androidTest) z prawdziwym serwerem HomeBox – adres widziany z emulatora.
         // Inny serwer: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.homeboxUrl=http://…
@@ -85,6 +145,7 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
+            if (providers.gradleProperty("homebox.preview").orNull == "true") versionNameSuffix = "-test"
             // R8 zmniejsza i przyspiesza aplikację.
             isMinifyEnabled = true
             isShrinkResources = true

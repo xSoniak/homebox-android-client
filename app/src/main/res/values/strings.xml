@@ -454,6 +454,7 @@
     <string name="settings_dynamic_hint">Match the app colours to the phone wallpaper</string>
     <string name="settings_insecure">An address outside the local network uses http:// – data (including the password) is sent unencrypted.</string>
     <string name="settings_language">Language</string>
+    <string name="settings_language_search">Search languages</string>
     <string name="settings_language_system">System</string>
     <string name="settings_logout">Sign out</string>
     <string name="settings_logout_text">The token, saved password and offline copy will be deleted from the phone. Server addresses are kept.</string>

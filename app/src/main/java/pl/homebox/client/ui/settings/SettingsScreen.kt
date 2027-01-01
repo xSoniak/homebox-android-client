@@ -79,7 +79,6 @@ import pl.homebox.client.data.remote.ServerSlot
 import pl.homebox.client.ui.components.WarningBanner
 import pl.homebox.client.ui.login.TestResultText
 import pl.homebox.client.ui.navigation.LocalFloatingBarPadding
-import pl.homebox.client.util.AppLanguage
 import pl.homebox.client.util.formatDateTime
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,7 +100,6 @@ fun SettingsScreen(
     val apiKeySession by viewModel.apiKeySession.collectAsStateWithLifecycle()
     val active by viewModel.activeServer.collectAsStateWithLifecycle()
     val serverVersion by viewModel.serverVersion.collectAsStateWithLifecycle()
-    val language by viewModel.language.collectAsStateWithLifecycle()
     val offlineStats by viewModel.offlineStats.collectAsStateWithLifecycle()
     val download by viewModel.download.collectAsStateWithLifecycle()
     val downloadMessage by viewModel.downloadMessage.collectAsStateWithLifecycle()
@@ -172,22 +170,7 @@ fun SettingsScreen(
                 }
 
                 SettingsSection(str(R.string.settings_appearance)) {
-                    Text(str(R.string.settings_language), style = MaterialTheme.typography.bodyMedium)
-                    // Nazwy języków zawsze w ich własnym języku (jak w systemie).
-                    val languages = listOf(
-                        AppLanguage.SYSTEM to str(R.string.settings_language_system),
-                        AppLanguage.POLISH to "Polski",
-                        AppLanguage.ENGLISH to "English",
-                    )
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        languages.forEachIndexed { index, (lang, label) ->
-                            SegmentedButton(
-                                selected = language == lang,
-                                onClick = { viewModel.setLanguage(lang) },
-                                shape = SegmentedButtonDefaults.itemShape(index, languages.size),
-                            ) { Text(label) }
-                        }
-                    }
+                    LanguagePicker(viewModel::setLanguage)
                     Text(str(R.string.settings_theme), style = MaterialTheme.typography.bodyMedium)
                     val modes = listOf(
                         ThemeMode.SYSTEM to str(R.string.settings_language_system),

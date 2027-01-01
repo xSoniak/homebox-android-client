@@ -455,6 +455,7 @@
     <string name="settings_dynamic_hint">Dopasuj kolory aplikacji do tapety telefonu</string>
     <string name="settings_insecure">Adres poza siecią lokalną używa http:// – dane (w tym hasło) idą bez szyfrowania.</string>
     <string name="settings_language">Język</string>
+    <string name="settings_language_search">Wyszukaj język</string>
     <string name="settings_language_system">Systemowy</string>
     <string name="settings_logout">Wyloguj</string>
     <string name="settings_logout_text">Token, zapisane hasło i kopia offline zostaną usunięte z telefonu. Adresy serwera zostaną zachowane.</string>

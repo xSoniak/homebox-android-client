@@ -13,21 +13,22 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 
 /** Język aplikacji wybrany w ustawieniach. SYSTEM = jak w telefonie (domyślnie). */
-enum class AppLanguage(val tag: String?) {
-    SYSTEM(null),
-    POLISH("pl"),
-    ENGLISH("en");
+@ConsistentCopyVisibility
+data class AppLanguage private constructor(val tag: String?) {
+    val name: String get() {
+        val locale = java.util.Locale.forLanguageTag(requireNotNull(tag))
+        return locale.getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+    }
 
     companion object {
-        /** Aktualny wybór (zapamiętuje go system / AppCompat). */
+        val SYSTEM = AppLanguage(null)
+        val available = pl.homebox.client.BuildConfig.LANGUAGE_TAGS.split(",")
+            .map { AppLanguage(it) }.sortedBy { it.name }
+
         fun current(): AppLanguage {
-            val tags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-            return when {
-                tags.isBlank() -> SYSTEM
-                tags.startsWith("pl") -> POLISH
-                tags.startsWith("en") -> ENGLISH
-                else -> SYSTEM
-            }
+            val locale = AppCompatDelegate.getApplicationLocales()[0] ?: return SYSTEM
+            return available.find { it.tag == locale.toLanguageTag() }
+                ?: available.find { it.tag == locale.language } ?: SYSTEM
         }
 
         /** Zmienia język całej aplikacji (ekran przerysowuje się sam). */

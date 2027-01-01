@@ -82,7 +82,7 @@ Polish screenshots: [README.pl.md](README.pl.md#zrzuty-ekranu).</sub>
   sessions, collection name and currency, members, invitations, notifiers (Shoutrrr), object types,
   tags (colours, parent tags), CSV export, bill of materials, backups (create, download to Downloads – also in the background with a progress notification, can be turned off – delete, restore from a file
   into a new collection), data-repair actions.
-- **Languages:** English and Polish – *System* (default) / *Polski* / *English* in Settings.
+- **Languages:** Choose System or a bundled language in Settings → Appearance → Language. Missing entries use English. [Contribute a translation](docs/translations/TRANSLATING.md).
 - **Floating “glass” navigation bar** (drag the tab pill with a finger to switch tabs), light/dark theme, Material You colours, phones and tablets,
   portrait and landscape.
 - **Edge-to-edge screens.** Lists and forms scroll beneath floating headers. Back and the title stay on the left,

@@ -10,6 +10,14 @@ on:
   workflow_dispatch:
 
 jobs:
+  translations:
+    name: Translations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/translations.py
+      - run: python3 -m unittest discover -s tools
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -99,6 +107,20 @@ jobs:
           target: google_apis
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest
+
+      - name: Verify language tests ran
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          reports = Path("app/build/outputs/androidTest-results/connected/debug")
+          tests = {case.get("name") for path in reports.glob("TEST-*.xml")
+                   for case in ET.parse(path).iter("testcase")
+                   if case.get("classname") == "pl.homebox.client.LanguagePickerTest"
+                   and case.find("skipped") is None}
+          if not {"selectLanguage", "localeResources"} <= tests:
+              raise SystemExit("Language tests did not run")
+          PYTHON
 
       - uses: actions/upload-artifact@v7
         if: failure()

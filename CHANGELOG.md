@@ -2,6 +2,11 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 27.1.0 (preview)
+- Choose a language from a scrollable sheet in Settings → Appearance. Search appears when more than eight translations are available.
+- Discover additional translations from Android XML files at build time. Missing community entries use English, even offline.
+- Report translation coverage and check formatting arguments in CI. See the [translation guide](docs/translations/TRANSLATING.md).
+
 ## 26.1.10
 - Address [issue #3](https://github.com/xSoniak/homebox-android-client/issues/3) on Android 17 and later. HomeBox could appear offline on home Wi-Fi when a domain resolved to a local IP and the app skipped the network permission prompt.
 - Check both server addresses using Android’s DNS resolver in the background. Local IPs and familiar local hostnames still work directly. HTTPS validation and HTTP warnings are unchanged.
