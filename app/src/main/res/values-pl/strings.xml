@@ -663,10 +663,10 @@
     <string name="admin_notifier_test_failed">Test nieudany: %1$s</string>
     <string name="admin_password_wrong_current">Obecne hasło jest nieprawidłowe.</string>
     <plurals name="detail_children_leave">
-        <item quantity="few">Zostaw – stracą przypisane miejsce</item>
-        <item quantity="many">Zostaw – stracą przypisane miejsce</item>
-        <item quantity="one">Zostaw – straci przypisane miejsce</item>
-        <item quantity="other">Zostaw – stracą przypisane miejsce</item>
+        <item quantity="few">Zostaw – stracą przypisane miejsce (%1$d)</item>
+        <item quantity="many">Zostaw – stracą przypisane miejsce (%1$d)</item>
+        <item quantity="one">Zostaw – straci przypisane miejsce (%1$d)</item>
+        <item quantity="other">Zostaw – stracą przypisane miejsce (%1$d)</item>
     </plurals>
     <plurals name="detail_children_question">
         <item quantity="few">W środku są %1$d przedmioty. Co z nimi zrobić?</item>
@@ -677,7 +677,7 @@
     <plurals name="detail_photos_added">
         <item quantity="few">Dodano zdjęcia (%1$d)</item>
         <item quantity="many">Dodano zdjęcia (%1$d)</item>
-        <item quantity="one">Dodano zdjęcie</item>
+        <item quantity="one">Dodano zdjęcie (%1$d)</item>
         <item quantity="other">Dodano zdjęcia (%1$d)</item>
     </plurals>
     <plurals name="items_count">

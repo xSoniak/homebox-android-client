@@ -662,15 +662,15 @@
     <string name="admin_notifier_test_failed">Test failed: %1$s</string>
     <string name="admin_password_wrong_current">The current password is incorrect.</string>
     <plurals name="detail_children_leave">
-        <item quantity="one">Leave it – it will lose its location</item>
-        <item quantity="other">Leave them – they will lose their location</item>
+        <item quantity="one">Leave it – it will lose its location (%1$d)</item>
+        <item quantity="other">Leave them – they will lose their location (%1$d)</item>
     </plurals>
     <plurals name="detail_children_question">
         <item quantity="one">There is %1$d item inside. What should happen to it?</item>
         <item quantity="other">There are %1$d items inside. What should happen to them?</item>
     </plurals>
     <plurals name="detail_photos_added">
-        <item quantity="one">Photo added</item>
+        <item quantity="one">Photo added (%1$d)</item>
         <item quantity="other">Photos added (%1$d)</item>
     </plurals>
     <plurals name="items_count">
