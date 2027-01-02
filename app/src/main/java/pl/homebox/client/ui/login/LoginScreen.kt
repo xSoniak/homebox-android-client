@@ -3,6 +3,7 @@
 
 package pl.homebox.client.ui.login
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -65,7 +66,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import pl.homebox.client.ui.components.hideSecretFromAccessibility
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,7 +121,8 @@ fun LoginScreen(viewModel: LoginViewModel = hiltViewModel()) {
         localNetwork.run(listOf(state.primaryUrl, state.secondaryUrl), if (state.registering) viewModel::register else viewModel::login)
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    // Box nie narzuca osłonie zegara minimalnej wysokości całego ekranu.
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Box(
             Modifier
                 .fillMaxSize()

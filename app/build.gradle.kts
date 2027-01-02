@@ -105,9 +105,9 @@ android {
         targetSdk = 37
         val tags = (listOf("en") + translations).joinToString(",") { it.replace("-r", "-") }
         buildConfigField("String", "LANGUAGE_TAGS", "\"$tags\"")
-        versionCode = 29
+        versionCode = 30
         // Numeracja RR.x.y: rok wydania (2027 → 27), wersja główna, poprawki.
-        versionName = "27.1.1"
+        versionName = "27.1.2"
 
         // Testy ekranów (app/src/androidTest) z prawdziwym serwerem HomeBox – adres widziany z emulatora.
         // Inny serwer: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.homeboxUrl=http://…

@@ -1,0 +1,1 @@
+Usunięto poziomy pasek, który zasłaniał formularz logowania podczas przewijania w jasnym i ciemnym motywie. Gradient pod ikonami systemowymi pozostaje teraz przy górnej krawędzi ekranu.

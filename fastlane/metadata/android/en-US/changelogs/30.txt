@@ -1,0 +1,1 @@
+Fixed a horizontal band that obscured the sign-in form while scrolling in light and dark themes. The status bar gradient now stays at the top of the screen.

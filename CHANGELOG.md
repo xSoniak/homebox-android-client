@@ -2,6 +2,9 @@
 
 Versions are numbered **YY.x.y** since 26.1.0: year of the release, major version, fixes (previously `0.x`).
 
+## 27.1.2
+- Fix a horizontal band that obscured the sign-in form while scrolling in both light and dark themes. The gradient behind the status bar now stays at the top of the screen.
+
 ## 27.1.1
 - Thanks to Philip ([@Hellraiser28](https://github.com/Hellraiser28)) for revising 499 German strings and 21 plural groups in [PR #5](https://github.com/xSoniak/homebox-android-client/pull/5). The new wording follows the HomeBox web interface and clarifies filters, collection switching and save actions.
 
