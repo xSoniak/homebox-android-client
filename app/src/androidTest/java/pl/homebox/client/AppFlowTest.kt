@@ -70,11 +70,11 @@ class AppFlowTest {
         val account = TestServer.account()
         val key = TestServer.newApiKey(account)
         waitFor(button(R.string.login_sign_in))
-        field(R.string.server_primary).performTextReplacement(TestServer.url)
-        // Na małym ekranie klawiatura zasłania przełącznik po wpisaniu adresu.
+        // Wybierz metodę przed otwarciem klawiatury, która zmienia położenie przełącznika.
         compose.onNode(button(R.string.login_method_api_key)).performScrollTo().assertIsDisplayed().performClick()
         // Pole klucza pojawia się dopiero po przełączeniu – na wolnym emulatorze (CI) z opóźnieniem.
         waitFor(hasSetTextAction() and hasText(str(R.string.login_api_key)))
+        field(R.string.server_primary).performTextReplacement(TestServer.url)
         // Wklejony klucz bywa z przedrostkiem „Bearer ” – aplikacja sama go zdejmuje.
         field(R.string.login_api_key).performTextInput("Bearer $key")
         compose.onNode(button(R.string.login_sign_in)).performScrollTo().performClick()
