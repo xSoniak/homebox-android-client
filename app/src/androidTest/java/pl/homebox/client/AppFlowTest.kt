@@ -4,7 +4,10 @@
 package pl.homebox.client
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -77,7 +80,7 @@ class AppFlowTest {
         field(R.string.server_primary).performTextReplacement(TestServer.url)
         // Wklejony klucz bywa z przedrostkiem „Bearer ” – aplikacja sama go zdejmuje.
         field(R.string.login_api_key).performTextInput("Bearer $key")
-        compose.onNode(button(R.string.login_sign_in)).performScrollTo().performClick()
+        submitLogin()
         waitFor(button(R.string.common_add))
     }
 
@@ -127,12 +130,20 @@ class AppFlowTest {
 
     // --- Pomocnicze ---
 
+    private fun submitLogin() {
+        // Poczekaj na walidację pól. Podczas animacji klawiatury współrzędne przycisku się zmieniają.
+        val submit = button(R.string.login_sign_in) and isEnabled()
+        waitFor(submit)
+        compose.onNode(submit).performScrollTo().assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
     private fun signIn(email: String, password: String) {
         waitFor(button(R.string.login_sign_in))
         field(R.string.server_primary).performTextReplacement(TestServer.url)
         field(R.string.common_email).performTextInput(email)
         field(R.string.common_password).performTextInput(password)
-        compose.onNode(button(R.string.login_sign_in)).performScrollTo().performClick()
+        submitLogin()
     }
 
     private fun addItem(name: String) {
